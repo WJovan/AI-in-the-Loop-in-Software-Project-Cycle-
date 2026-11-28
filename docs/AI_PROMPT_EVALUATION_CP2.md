@@ -53,12 +53,16 @@ The user ran `npm test` on the first prompt-fix revision and observed **107 PASS
 
 **Recorded production build on first prompt-fix revision:** PASS (Vite completed successfully).
 
-## Final verification — pending after regression wording correction
+## Final verification — after regression wording correction
 
-- [ ] `npm test`: record exact pass/fail counts on latest PR #21 HEAD.
-- [ ] `npm run build`: record exact result on latest PR #21 HEAD.
-- [ ] Repeat 12 live cases with the same provider/model after the final wording change; record SHA and exact outputs.
-- [ ] Team member checks original outputs and final outputs against the 12 semantic criteria, signs off or records disagreements.
-- [ ] Add the raw baseline and final rerun JSON evidence to the submission materials, excluding keys, if required.
+**Evidence provided by the tester:** PowerShell output from `AI_Boundary_Board_Main_Check` on the `fix/ai-prompt-semantic-evaluation` branch after fast-forward to commit `9ee6529`.
 
-**Current evaluation conclusion:** A first model rerun showed improvements on all five initially failed cases, but the initial fix introduced a test-string regression which has now been addressed in source. Final validation of the latest revision is still pending.
+- [x] `npm test`: **117 passed, 0 failed**, duration approximately 2.63 seconds. Existing test assertions were not altered.
+- [x] `npm run build`: **PASS**; Vite 6.4.6, 1,580 transformed modules, completed in 3.18 seconds.
+- [x] Repeat 12 live cases after the final wording change: the user-provided `rerun_final_summary.md` records **12/12 HTTP 200** and **12/12 automated checks passed** on 2026-11-28 18:04:15 UTC. These are checks of request success and selected response constraints, *not semantic grading*.
+- [ ] Confirm the final **raw** `rerun_final.json` response contents and case-level semantic quality. Only the summary has been supplied for this final rerun, so no 12/12 semantic pass claim can be made for the final revision yet.
+- [ ] Record the exact provider/model used and confirm it matches the baseline; the run files do not include this metadata.
+- [ ] Have a teammate independently review the original and final responses against the 12 criteria and record their name, judgment, and date.
+- [ ] Preserve the raw baseline and final JSON as supporting evidence without committing credentials.
+
+**Current evaluation conclusion:** The initial live rerun showed improvements on all five previously failed semantic cases. A subsequent wording correction removed the conflict with an existing test assertion, and the latest code now passes all 117 automated tests and builds successfully. The final live run also passed all 12 objective checks, but its semantic quality remains to be verified from the final raw responses before approval.

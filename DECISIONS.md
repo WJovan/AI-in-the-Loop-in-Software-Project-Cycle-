@@ -43,7 +43,7 @@ Use the existing Vite server/preview middleware and native fetch with Claude Mes
 
 **Documentation:** 黃金山 (112550177)
 
-**Decision Lead:** [TO FILL]
+**Decision Lead:** 曾健倫 (112550114)
 
 **Decision:**
 
@@ -71,4 +71,4 @@ Not yet implemented. The current prototype still follows the original human-led 
 
 docs/AI_DECISION_WORKFLOW.md
 
-**Related PR:** [TO FILL]
+**Related PR:** 19

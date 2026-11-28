@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createProject, getComparison, prefillAlignedAgreement, getStats, isValidProject, getAgreementText } from './logic.js';
+import { createProject, getComparison, prefillAlignedAgreement, getStats, isValidProject, getAgreementText, hasSavedAgreement } from './logic.js';
 
 test('starter project has two members and four activities', () => {
   const p = createProject();
@@ -72,4 +72,24 @@ test('prefilling preserves existing policies even when they differ from aligned 
 test('rejects malformed saved data', () => {
   assert.equal(isValidProject(null), false);
   assert.equal(isValidProject({members: []}), false);
+});
+
+test('saved agreement is not offered for missing or empty projects', () => {
+  assert.equal(hasSavedAgreement(null), false);
+  assert.equal(hasSavedAgreement(createProject()), false);
+});
+
+test('saved agreement can be reopened once a valid final policy exists', () => {
+  const p = createProject();
+  p.agreement.coding = { category: 'limited', condition: 'Check generated code' };
+  assert.equal(hasSavedAgreement(p), true);
+  p.agreement.coding.condition = 'Review and test all code';
+  assert.match(getAgreementText(p).join('\n'), /Review and test all code/);
+});
+
+test('invalid or unrelated agreement entries do not trigger reopen', () => {
+  const p = createProject();
+  p.agreement.coding = { category: 'invalid' };
+  p.agreement.unknownActivity = { category: 'allowed' };
+  assert.equal(hasSavedAgreement(p), false);
 });

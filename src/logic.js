@@ -66,3 +66,11 @@ export function getAgreementText(project) {
   const rows = getComparison(project);
   return [`AI BOUNDARY AGREEMENT`, `Project: ${project.name}`, `Members: ${project.members.join(' & ')}`, '', ...rows.flatMap(({activity, final}) => [`${activity.title}: ${CATEGORIES.find(x => x.id === final?.category)?.label || 'Not decided'}`, ...(final?.condition ? [`Condition: ${final.condition}`] : []), '']), 'Agreements must be reviewed and accepted by both members.'];
 }
+
+/** True if the current locally stored project has any valid saved final policy. */
+export function hasSavedAgreement(project) {
+  if (!isValidProject(project)) return false;
+  return project.activities.some(activity =>
+    CATEGORIES.some(category => category.id === project.agreement?.[activity.id]?.category)
+  );
+}

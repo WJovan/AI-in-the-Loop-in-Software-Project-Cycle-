@@ -162,7 +162,7 @@ Current limitations:
 - The tool handles two members, replies in English, and sends one activity at a time. It has no external course-policy source and cannot confirm permission or agreement.
 - Matching categories may hide disagreements in reasons. Ordinary comparison uses category equality; optional AI interpretation can still misread those reasons.
 - Browser-local storage provides no shared account, cross-device synchronization, or independently recorded approval from each member.
-- Live 12-case baseline and two reruns passed 12/12 objective checks; the second rerun's initial semantic review found **10/12 PASS, 2/12 FAIL (T08, T09)**. A further prompt revision addresses these failures but has not been retested. See [CP2 Prompt Evaluation](docs/AI_PROMPT_EVALUATION_CP2.md). Human review remains pending.
+- Live 12-case baseline and three reruns each passed 12/12 objective checks. The third live rerun (`rerun_v2`) yielded **11/12 preliminary semantic PASS**, with T08 improved and T09 still FAIL because one suggestion broadened an explanations-only draft into AI-suggested debugging steps. This demonstrates that preserving a policy category is not the same as preserving the detailed condition. See [CP2 Prompt Evaluation](docs/AI_PROMPT_EVALUATION_CP2.md). Team review and head-revision tests remain pending.
 
 ## 8. Handoff and revision
 

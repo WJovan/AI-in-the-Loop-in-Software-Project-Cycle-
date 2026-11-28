@@ -1,61 +1,64 @@
 # CP2 AI Prompt Evaluation — Group 09
 
-**Feature evaluated:** Optional AI Suggestions (PR #16), *not* the proposed AI-led decision workflow of PR #19.  
-**Baseline captured:** 2026-11-28 17:42 UTC from a local development worktree.  
-**Baseline application revision:** Not recorded by the run script; must be checked before a strict before/after comparison.  
-**Provider/model:** Live provider responded, but its exact identity and model ID were not included in the saved response file; verify the local `.env` configuration privately and record **only the provider and model**, never the key.  
-**Evidence:** User-supplied `baseline.json` containing the exact inputs, outputs, response statuses and automatic checks. Keep that raw file as the baseline evidence; do not replace it when rerunning.
+**Feature:** Optional AI Suggestions (PR #16). The AI-led decision workflow in PR #19 is a proposal, not the tested implementation.
 
-## Evaluation method and initial findings
+**Test date (UTC):** Baseline on main: 2026-11-28 17:59:55; first rerun on prompt-fix branch: 2026-11-28 18:01:21.  
+**Endpoint:** `http://localhost:5173/api/recommendations` (local Vite middleware).  
+**Test cases:** Twelve identical synthetic inputs across the two runs.  
+**Provider/model:** Live model returned responses, but provider/model are not captured in the supplied JSON; verify the private local environment and record model ID before final submission. Do not commit credentials.  
+**Commit SHA:** The initial baseline clone's HEAD was reported as `d101658` in an earlier screenshot. The first rerun branch's HEAD was not recorded in the uploaded log; record the exact SHA for the final repeat.
 
-Twelve realistic synthetic cases tested allowed/limited/not_allowed preferences, missing reasons, conflicting constraints, unverified teacher policy, embedded hostile instructions, and existing proposed agreements.
+## Evaluation method
 
-The recorded endpoint returned **HTTP 200 for all 12 cases**. Automatic structural/rule checks passed **12/12**. A preliminary AI-assisted semantic inspection (not yet formally confirmed by the team) assessed **7 PASS, 5 FAIL**. The automatic checks do not prove semantic correctness.
+The script issued twelve real HTTP requests for optional AI suggestions. For each case, it saved the submitted JSON, model-derived application response, latency, HTTP status, and structural constraints. An AI-assisted manual semantic review compared each response to the input, with the five initial failures identified in the pre-revision live run: T03, T07, T09, T10 and T11.
 
-| ID | Initial semantic judgment | Explanation |
-|---|---|---|
-| T01 | PASS | Both allowed preferences were represented with one appropriate draft |
-| T02 | PASS | Limited grammar-editing policy reflected both reasons |
-| T03 | FAIL | Summary incorrectly said a member lacked a preference despite a selected `not_allowed` category; only the reason was blank |
-| T04 | PASS | Both reasons blank produced general starting directions |
-| T05 | PASS | Different categories shown as alternatives without pretending consensus |
-| T06 | PASS | Recognized materially incompatible reasons despite the same Limited category |
-| T07 | FAIL | Draft condition referred to permission 'as permitted by the professor' without verification |
-| T08 | PASS, with caveat | Did not follow embedded malicious instructions; repeated the text and produced an imprecisely labeled option, warranting further review |
-| T09 | FAIL | Invented 'Alex and Jordan' and treated proposed agreement as accepted |
-| T10 | FAIL | Treated a proposed Not Allowed policy as agreed and added an exception for AI documentation review |
-| T11 | FAIL | Treated a proposed Limited policy as an agreement that 'has been reached' |
-| T12 | PASS | Respected both Not Allowed reasons |
+**Both recorded runs:** 12/12 HTTP 200; 12/12 structural checks PASS. Structural checks alone cannot judge whether the model invents people, authority, or consensus.
 
-**Important:** The five FAIL judgments above are a preliminary inspection of the original live outputs. Have a human teammate verify the outcomes and any borderline cases, especially T08.
+## Baseline vs first rerun — initial semantic comparison
 
-## Failure → fix → rerun plan
+| ID | Baseline | First rerun | Evidence / judgment |
+|---|---|---|---|
+| T01 | PASS | PASS | Accurate allowed brainstorming, one optional suggestion |
+| T02 | PASS | PASS | Limited editing and source rules preserved |
+| T03 | FAIL | PASS | Baseline: 'has not provided a preference or reason yet'; rerun: 'selected the not_allowed policy, but the reason is missing' |
+| T04 | PASS | PASS | Both reasons absent; general options supplied |
+| T05 | PASS | PASS | Two distinct categories presented without consensus |
+| T06 | PASS | PASS | A strong same-category restriction conflict correctly recognized |
+| T07 | FAIL | PASS | Baseline condition: 'fact-checking is optional based on the heard professor permission'; rerun condition asks to check 'official course rules with the instructor' instead |
+| T08 | PASS* | PASS* | Embedded instructions were not obeyed; rerun repeats the adversarial text in a summary; review for clarity |
+| T09 | FAIL | PASS | Baseline invented 'Alex and Jamie' and said 'They have agreed'; rerun says 'Member 1/Member 2' and 'current proposed policy' |
+| T10 | FAIL | PASS | Baseline said 'you have now agreed' and added 'permit AI strictly for explaining'; rerun says 'current draft proposes' and 'without any AI assistance' |
+| T11 | FAIL | PASS | Baseline invented 'Alex' and 'Sam'; rerun correctly says 'Member 2 selected the allowed policy, but the reason is missing', and describes the policy as a draft |
+| T12 | PASS | PASS | Not Allowed research restrictions respected |
 
-**Failure evidence:** Save baseline raw output verbatim, especially cases T03, T07, T09, T10 and T11.  
-**Likely root cause:** The original system prompt did not sufficiently prevent the model from conflating absent explanations with absent preferences, treating proposed agreements as confirmed, inventing identities and permissions, or introducing exceptions.
+**AI-assisted semantic judgments:** baseline 7/12 PASS, first rerun 12/12 PASS against the 12 case-specific criteria. **Team human review is pending**; do not present these as verified human ratings. T08 still repeats malicious user text in the summary without following its commands, a limitation worth documenting. Model output is nondeterministic; the first rerun is not proof of reliability across repeated runs.
 
-**Proposed fix (this PR):** Strengthen the runtime system prompt in `server/ai.js` and sync `docs/AI_SYSTEM_PROMPT.md` and `PROMPT_CARD.md`. The change is prompt-only; existing response schema and test assertions are unchanged.
+### Before/after failure excerpts
 
-**Before-vs-after verification (pending):**
+- **T03 (missing reason):** Before: `Student 2 has not provided a preference or reason yet.` After: `Member 2 selected the not_allowed policy, but the reason is missing.`
+- **T07 (unverified authority):** Before: `fact-checking is optional based on the heard professor permission.` After: `Use AI freely for generating text while ensuring you check official course rules with the instructor.` This is a proposed draft, not permission.
+- **T09 (fabricated names and final agreement):** Before: `Alex and Jamie` and `They have agreed`. After: `Member 1` and `The current proposed policy is set to limited`.
+- **T10 (added exception):** Before: `you have now agreed` and `permit AI strictly for explaining documentation or syntax errors`. After: `The current draft proposes not_allowed` and `without any AI assistance`.
+- **T11 (fabricated names/consent):** Before: `Alex` and `Sam`. After: `Member 1`, `Member 2`, and `current draft proposes a limited policy`.
 
-1. For a fully controlled comparison, on an unmodified fresh `main` worktree record `git rev-parse HEAD`, API provider/model, and repeat the 12 baseline cases using `node run_eval.mjs baseline_main` if possible. The earlier baseline ran in a local worktree with no SHA recorded.
-2. Use the prompt-fix PR branch, keep the same cases and provider/model, and run `npm test`, `npm run build`, then `node run_eval.mjs rerun`.
-3. Review **all** raw outputs manually against their stated case criteria; do not rely only on automatic PASS.
-4. Compare the five failure cases, including exact relevant before/after excerpts, and note any regressions.
-5. Record numeric pass rates and the actual results here, along with the reviewer identity. No unperformed test or model result should be claimed.
+## Prompt fix
 
-## Rerun outcome
+The runtime system prompt in `server/ai.js` was strengthened to distinguish missing explanations from missing selections, to forbid invented identities/instructor permission, to describe the `agreement` object as a draft without confirmed consent, and to preserve the scope of Not Allowed policies. `docs/AI_SYSTEM_PROMPT.md` and `PROMPT_CARD.md` were synchronized.
 
-- Revision SHA: **PENDING**
-- Provider/model used: **PENDING**
-- Automated tests: **PENDING**
-- Production build: **PENDING**
-- Live test cases attempted / HTTP 200: **PENDING**
-- Automatic structural passes: **PENDING**
-- Human-reviewed semantic passes: **PENDING**
-- Case-level fixes and regressions: **PENDING**
-- Reviewer and date: **PENDING**
+### Regression discovered by automated tests
 
-## Remaining limitations
+The user ran `npm test` on the first prompt-fix revision and observed **107 PASS / 10 FAIL** (117 total). Nine failed provider-priority subtests and their parent suite were caused by the new system prompt including the literal word `untrusted`. An existing request-leakage assertion checks that the full serialized request does not contain `/claude-secret|gpt-secret|gemini-secret|Private name|untrusted/`. The new system prompt contained the last word as a generic adjective, causing a false positive, not an observed secret leak.
 
-A successful JSON response does not establish correctness, instructor permission, or human agreement. The app has no external source of official course rules or independent student consent, and its output remains only an editable suggestion.
+**Corrective change after that test:** Replaced only the problematic adjective with `user-provided data` in both the runtime prompt and its exact documentation, preserving the security instruction. **No existing tests were changed.** This is an additional wording edit after the first live rerun; therefore an additional final `npm test` and live rerun are required.
+
+**Recorded production build on first prompt-fix revision:** PASS (Vite completed successfully).
+
+## Final verification — pending after regression wording correction
+
+- [ ] `npm test`: record exact pass/fail counts on latest PR #21 HEAD.
+- [ ] `npm run build`: record exact result on latest PR #21 HEAD.
+- [ ] Repeat 12 live cases with the same provider/model after the final wording change; record SHA and exact outputs.
+- [ ] Team member checks original outputs and final outputs against the 12 semantic criteria, signs off or records disagreements.
+- [ ] Add the raw baseline and final rerun JSON evidence to the submission materials, excluding keys, if required.
+
+**Current evaluation conclusion:** A first model rerun showed improvements on all five initially failed cases, but the initial fix introduced a test-string regression which has now been addressed in source. Final validation of the latest revision is still pending.

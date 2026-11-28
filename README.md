@@ -1,5 +1,46 @@
 # AI in the Loop in Software Project Cycle
 
+## Quick Start (Local Development)
+
+**Requirements:** Git, Node.js, and npm. Run the following commands in a terminal from the repository root.
+
+```bash
+git clone https://github.com/WJovan/AI-in-the-Loop-in-Software-Project-Cycle-.git
+cd AI-in-the-Loop-in-Software-Project-Cycle-
+npm ci
+npm run dev
+```
+
+Open the local address printed by Vite in your terminal (usually `http://localhost:5173`). The app runs locally in a browser. To check the current branch before testing, use `git branch --show-current`.
+
+**Main workflow:** Create a project with two members and activities → enter both members' AI-use preferences → compare agreements and disagreements → choose and edit final policies → download the TXT agreement. To revisit a saved agreement in the same browser, select **Edit saved agreement**. You can also use the sample project to explore the workflow.
+
+**Optional AI Suggestions:** The main workflow does not require an AI key. If you want to test AI Suggestions, copy `.env.example` to `.env` in the repository root. In Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Add an API key for a provider you can access to your local `.env` file, for example `GEMINI_API_KEY=YOUR_PRIVATE_KEY`. Do not put real keys in README, screenshots, PRs, or GitHub. The server uses the first non-empty key in this order: Claude → GPT → Gemini. Restart `npm run dev` after changing `.env`. In the Compare or Agreement screens, select **AI suggestions** and review the draft before choosing to adopt it. AI availability and model access depend on your provider.
+
+**Run verification commands** before recording a test result or submitting a PR:
+
+```bash
+npm test
+npm run build
+```
+
+After the commands pass, run `npm run dev` and manually test the entire workflow. Record actual results. A successful build or automated test run does **not** by itself prove that a live AI provider responded correctly.
+
+**Current limitations:**
+- The prototype supports **two members** working through one browser session, not independent accounts or synchronized devices.
+- Project data is kept in that browser's `localStorage`. It may not be available in another browser/device or after clearing browser data.
+- AI suggestions are optional; they do not make the final agreement. Users must review and choose final boundaries themselves.
+- [The AI-led decision workflow](docs/AI_DECISION_WORKFLOW.md) is a **proposal only**, not an implemented feature.
+- If AI Suggestions reports a configuration or provider error, check your private API key and model access; the manual agreement flow still works.
+
+## Project Team and Background
+
 ## Team Members
 - 黃金山 - 112550177
 - 曾健倫 - 112550114

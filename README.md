@@ -13,9 +13,9 @@ npm run dev
 
 Open the local address printed by Vite in your terminal (usually `http://localhost:5173`). The app runs locally in a browser. To check the current branch before testing, use `git branch --show-current`.
 
-**Main workflow:** Create a project with two members and activities → enter both members' AI-use preferences → compare agreements and disagreements → choose and edit final policies → download the TXT agreement. To revisit a saved agreement in the same browser, select **Edit saved agreement**. You can also use the sample project to explore the workflow.
+**Main workflow (new projects, PR #23):** Create a project with two members and activities → enter simulated assignment rules → enter both members' AI-use preferences → compare differences → request AI policy decisions for each activity → review the quoted rules, explanation, and any allowed recommendations → export the TXT policy. New projects require a configured live AI provider to generate decisions. **Older saved projects** retain the original human-led comparison, editable agreement and TXT export. You can use **Try sample project** to explore the new workflow.
 
-**Optional AI Suggestions:** The main workflow does not require an AI key. If you want to test AI Suggestions, create `.env` from `.env.example` **only if `.env` does not already exist**. In Windows PowerShell:
+**AI provider setup:** New AI-led projects require an accessible configured provider. The historical human-led workflow works without AI; its *optional AI Suggestions* do require a key. Create `.env` from `.env.example` **only if `.env` does not already exist**. In Windows PowerShell:
 
 ```powershell
 if (Test-Path -LiteralPath '.env') {
@@ -27,7 +27,7 @@ if (Test-Path -LiteralPath '.env') {
 
 If `.env` already exists, open it and add only any missing variables without deleting or replacing existing API keys, model settings, or other values. Do **not** copy `.env.example` over an existing `.env` file.
 
-Add an API key for a provider you can access to your local `.env` file, for example `GEMINI_API_KEY=YOUR_PRIVATE_KEY`. Do not put real keys in README, screenshots, PRs, or GitHub. The server uses the first non-empty key in this order: Claude → GPT → Gemini. Restart `npm run dev` after changing `.env`. In the Compare or Agreement screens, select **AI suggestions** and review the draft before choosing to adopt it. AI availability and model access depend on your provider.
+Add an API key for a provider you can access to your local `.env` file, for example `GEMINI_API_KEY=YOUR_PRIVATE_KEY`. Do not put real keys in README, screenshots, PRs, or GitHub. The server uses the first non-empty key in this order: Claude → GPT → Gemini. Restart `npm run dev` after changing `.env`. In **new projects**, visit the decision board and select **Get AI decision** for each activity. In **older human-led projects**, the optional **AI suggestions** button produces drafts that people decide whether to adopt. AI availability and model access depend on your provider.
 
 **Run verification commands** before recording a test result or submitting a PR:
 
@@ -41,9 +41,9 @@ After the commands pass, run `npm run dev` and manually test the entire workflow
 **Current limitations:**
 - The prototype supports **two members** working through one browser session, not independent accounts or synchronized devices.
 - Project data is kept in that browser's `localStorage`. It may not be available in another browser/device or after clearing browser data.
-- AI suggestions are optional; they do not make the final agreement. Users must review and choose final boundaries themselves.
-- [The AI-led decision workflow](docs/AI_DECISION_WORKFLOW.md) is a **proposal only**, not an implemented feature.
-- If AI Suggestions reports a configuration or provider error, check your private API key and model access; the manual agreement flow still works.
+- For **new projects**, the model chooses a *simulated* policy category from the supplied rules; the output is not an official instructor decision. Review any answer that conflicts with course policy.
+- [The AI-led decision workflow](docs/AI_DECISION_WORKFLOW.md) was **implemented in PR #23**, while older saved projects continue to support human decisions.
+- The new decision flow needs a working provider and model. If the AI call fails, try again after checking private configuration. The older human-led flow can operate manually.
 
 ## Project Team and Background
 
@@ -51,7 +51,8 @@ After the commands pass, run `npm run dev` and manually test the entire workflow
 - 黃金山 - 112550177
 - 曾健倫 - 112550114
 - 邱建錡 - 112550132
-- 李典陽 - 314551170
+
+**CP2 participation note:** Three active team contributors were reported for this checkpoint; the original course worksheet assumed four. This note does not assert any instructor-approved exception.
 
 ## Collaboration Problem
 
@@ -68,7 +69,7 @@ can flag the activity for clarification. Export the results as TXT after every a
 Editing the rules clears all results. Editing a preference clears the result for that activity.
 Earlier locally saved projects retain their original human-led agreement workflow.
 
-To run locally, run `npm ci`, copy `.env.example` to `.env.local`, and configure one supported
+To run locally, run `npm ci`, follow the existing-file-safe `.env` setup above, and configure one supported
 provider with an API key and a model your account can access. Run `npm run dev`.
 Choose **Try sample project** for a populated example. Automated tests use fake provider replies.
 The AI endpoint runs with the Vite dev and preview servers. A static-only deployment needs a backend.
@@ -181,9 +182,7 @@ The initial prototype used rule-based logic to compare users' preferences and hi
 
 For CP2, we added optional AI-assisted boundary suggestions through PR #16. AI can suggest restrictions based on users' preferences and disagreements.
 
-However, AI does not make the final decision. Users must review the suggestions and decide which boundaries to include in their final agreement.
-
-If AI suggestions are unavailable, users can still compare preferences and create agreements manually.
+In the **original human-led workflow**, AI suggestions remained drafts and users decided which boundaries to include. In the **new AI-led workflow implemented through PR #23**, the model generates simulated policy categories from assignment rules. Those outputs are not course-policy authority, and participants should challenge incorrect interpretations. Earlier saved projects remain manually editable.
 
 ## Updated AI Usage Guidelines (Week 12)
 
@@ -192,7 +191,7 @@ See our [Week 12 AI Usage Guidelines](docs/WEEK12_AI_USAGE_GUIDELINES.md) for th
 
 AI suggestions are optional and require a configured API key.
 
-Copy `.env.example` to `.env` in the project root, or add these variables to an existing `.env`. Fill only the keys you have and leave the others empty.
+Use the safe `.env` instructions in Quick Start above. If `.env` exists, edit it in place and preserve existing secrets and configuration; otherwise copy `.env.example` once. Fill only the keys you have and leave the others empty.
 The server uses the first non-empty API key in this order: **Claude → GPT → Gemini**.
 
 ## Agent rules and AI prompt documentation
@@ -200,3 +199,14 @@ The server uses the first non-empty API key in this order: **Claude → GPT → 
 - [Coding-agent project rules](CLAUDE.md): verification requirements, test-change approval, and where to record AI assistance.
 - [Runtime system prompt](docs/AI_SYSTEM_PROMPT.md): exact product AI instructions, request context, and human decision boundaries.
 - [Prompt documentation card](PROMPT_CARD.md): model configuration, input/output examples, failure handling, verification evidence, and known limitations.
+
+
+## CP2 submission evidence (November 29, 2026)
+
+- [Walking Skeleton worksheet](docs/walking_skeleton.md) and [Merge Day worksheet](docs/merge_day.md), recording verified work and explicitly noting gaps in historical session records.
+- [Design Rationale](docs/CP2_Design_Rationale.md) and [Updated Evaluation Report](docs/CP2_Updated_Evaluation_Report.md) (Markdown transcriptions; submission ZIP holds the PDF versions).
+- [Original optional AI Suggestions prompt evaluation](docs/AI_PROMPT_EVALUATION_CP2.md), including the 12-case [request fixtures](docs/evaluation/ai_prompt_requests_v1.json) and known T09 limitation.
+- [Live AI-led decision baseline](docs/evaluation/baseline_ai_led.json) and [automatic result summary](docs/evaluation/baseline_ai_led.md): 10/10 HTTP 200, 10/10 automatic checks on `main` commit `8cc33f3`. The case-by-case human semantic judgments remain **NOT_REVIEWED**.
+- Final integrated `main`: `npm test` **133/133 PASS**, `npm run build` PASS, sample project and TXT export worked.
+- External testing: two members of Team 24 reportedly tested the earlier prototype in person on November 23. One participant submitted written feedback in [Issue #9](https://github.com/WJovan/AI-in-the-Loop-in-Software-Project-Cycle-/issues/9); individual second-person written results and recordings were not collected.
+- Three active CP2 members were reported. Instructor confirmation of how the four-person template and individual minima apply to a three-person team is not documented.

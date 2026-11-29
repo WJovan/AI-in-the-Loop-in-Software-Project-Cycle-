@@ -4,7 +4,8 @@
 **Group:** 09  
 **Date:** November 28, 2026  
 **Documentation:** 黃金山 (112550177)  
-**Status:** Proposed Design Change
+**Status at drafting (Nov 28):** Proposed Design Change  
+**Implementation update (Nov 29):** Implemented for newly created projects in PR #23; historical sections below describe the original proposal.
 
 ## 1. Background
 
@@ -53,7 +54,7 @@ The proposed design may require changes to:
 - User instructions and documentation.
 - Evaluation criteria and prompt test cases.
 
-The current implementation still uses the original workflow. This document records a proposed design change, not an implemented feature.
+At the time of this proposal (November 28), the application still used the original workflow. **Subsequent update (November 29):** PR #23 implemented the AI-led decision and recommendation flow for new projects. Previously saved human-led projects retain their original workflow.
 
 ## 6. Evaluation Plan
 
@@ -65,6 +66,4 @@ The team should also compare the AI decisions against clearly defined criteria a
 
 ## 7. Next Steps
 
-The team will confirm the final scope of this change, assign implementation responsibilities, and evaluate whether the new approach can be completed and tested.
-
-The implementation and evaluation results will be documented in separate pull requests.
+PR #23 was merged on November 29, implementing the proposed workflow and adding a fourth response category, `needs_clarification`, plus permitted next-step recommendations. The project’s `main` commit `8cc33f3` passed 133/133 automated tests and a production build. A separate live evaluation of `/api/decisions` recorded 10/10 HTTP 200 and 10/10 automatic checks across fixed synthetic cases D01–D10; these are **not** independently verified human semantic scores. See [baseline_ai_led.json](evaluation/baseline_ai_led.json) and [baseline_ai_led.md](evaluation/baseline_ai_led.md). Further human review and repeated-run reliability testing remain open.

@@ -119,3 +119,25 @@ This is a **known open limitation**, not an approved change to the group's AI-us
 ### AI Assistance Disclosure
 
 ChatGPT (GPT-6) helped review recorded GitHub PR metadata and previously collected test outputs, and drafted this retrospective documentation. The project owner/team should check the record against the actual session notes, correct any missing context, and retain responsibility for the final decision.
+
+## Decision 005: CP2 final integration and evidence status
+
+**Date:** November 29, 2026  
+**Status:** Recorded implementation and testing outcome; team/steward verification pending  
+**Active members for CP2:** 黃金山 (112550177), 曾健倫 (112550114), 邱建錡 (112550132), as represented in the submitted worksheets. The original four-person team template is not evidence of instructor approval for a smaller team.
+
+**Implementation outcome:** The AI-led decision workflow proposed on November 28 in Decision 003 was implemented by 曾健倫 through [PR #23](https://github.com/WJovan/AI-in-the-Loop-in-Software-Project-Cycle-/pull/23), merged November 29. New projects use assignment rules and two students' preferences to generate simulated per-activity policies, quoted evidence, and permitted recommendations via `/api/decisions`. The result may also be `needs_clarification` when rules are missing, ambiguous, or contradictory. Previously saved human-led projects retain their earlier workflow.
+
+**Final merge sequence:** [PR #20](https://github.com/WJovan/AI-in-the-Loop-in-Software-Project-Cycle-/pull/20) (safe README setup), [PR #21](https://github.com/WJovan/AI-in-the-Loop-in-Software-Project-Cycle-/pull/21) (legacy AI Suggestions prompt and 12-case fixtures), [PR #22](https://github.com/WJovan/AI-in-the-Loop-in-Software-Project-Cycle-/pull/22) (Merge Day retrospective) and PR #23 were merged on November 29. Post-merge code inspection showed that the legacy prompt was preserved alongside the new endpoint and the safe `.env` instructions remained in README.
+
+**Recorded final integration checks:** On `main` commit `8cc33f361773c4061950432397dda4dc3b3d4611`, an updated local checkout successfully ran `npm ci` (0 reported audit vulnerabilities), `npm test` (**133/133 PASS**), `npm run build` (PASS), and `npm run dev` (Vite started). The new sample project displayed four rule-consistent AI decisions and successfully exported TXT. These are final integrated results, **not** independent test outcomes after every individual merge and **not** proof of a brand-new clone on November 29.
+
+**Live AI-led evaluation:** Ten fixed synthetic requests D01–D10 to `/api/decisions` each returned HTTP 200 and passed automated format/category checks (10/10). An AI-assisted preliminary review found no obvious policy-rule violations in the ten recorded outputs; all `human_semantic_judgment` fields remain `NOT_REVIEWED`. [Raw requests and outputs](docs/evaluation/baseline_ai_led.json) and [automatic report](docs/evaluation/baseline_ai_led.md) are versioned. One successful run does not establish repeated-run reliability. The historical T09 failure on the **different** `/api/recommendations` endpoint remains separately documented.
+
+**External user testing evidence:** Two external participants from Team 24 reportedly tried the earlier prototype **in person on Monday, November 23, 2026**. Only one supplied a written feedback report ([GitHub Issue #9](https://github.com/WJovan/AI-in-the-Loop-in-Software-Project-Cycle-/issues/9)), which describes a working main task, three issues, and one strength. The second participant did not provide separate written feedback; there was no recording, per-person timing or questionnaire. The session predates the new AI-led implementation.
+
+**Collaboration and remaining evidence gaps:** The Walking Skeleton and Merge Day worksheets are now proposed in this final CP2 documentation PR. The Walking Skeleton notes do not establish a contemporaneous dedicated skeleton PR or a substantive steward comment during its session. The pre-session steward merge plan timestamp, code-steward rotation for every individual, and per-PR post-merge testing are not fully independently documented. Kimi's approval of another person's PR is useful review evidence for that PR, but should not be counted as an approval *performed by its author*. The syllabus lists individual minima (two merged code PRs, two substantive steward approvals, one recorded steward term); an instructor exception for a team of three has not been confirmed.
+
+**Follow-up:** Obtain teammate sign-off on the retrospective worksheets and AI semantic outputs where possible. Reconcile the original individual-contribution minima with the three-member team through the course staff instead of presuming a waiver. Future project work should separately test stability of model decisions, especially evidence that is quoted correctly but interpreted incorrectly.
+
+**AI-use disclosure:** ChatGPT (GPT-6) helped collate this dated evidence and draft the documentation. All acceptance decisions, missing session records and independent human reviews remain the team's responsibility.

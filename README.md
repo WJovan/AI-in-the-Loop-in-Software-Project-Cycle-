@@ -59,26 +59,19 @@ University students working on group software projects may have different expect
 
 For example, one member may be comfortable using AI to generate code, while another may prefer using AI only for debugging or explanations. Without a clear agreement, these differences may cause misunderstandings about how tasks should be completed and reviewed.
 
-Our project focuses on helping team members discuss, compare, and agree on their boundaries for AI usage.
+## AI decisions for simulated assignments
 
-## Project Description
+Create a project, paste the assignment rules in Project setup, and enter both students’ preferences.
+Open Compare → View AI decisions and request a decision for each activity. The model returns
+a policy, an explanation and a quotation from the rules. Allowed and Limited results also include up to three activity-specific recommendations, saved on the board and in the TXT export. When the rules are unclear, the model
+can flag the activity for clarification. Export the results as TXT after every activity has a result.
+Editing the rules clears all results. Editing a preference clears the result for that activity.
+Earlier locally saved projects retain their original human-led agreement workflow.
 
-Our proposed project is AI Boundary Board, a collaborative tool that helps students decide when AI should be involved in group assignments and software development tasks.
-
-The tool will allow users to:
-
-Create a shared project and add activities or topics.
-
-Choose whether AI should be allowed, limited, or not allowed for each activity.
-
-Explain the reasons behind their choices.
-
-Compare their preferences with other team members.
-
-Discuss disagreements and record a final shared agreement.
-
-The goal is not to replace human decision-making, but to make discussions about AI usage clearer and more transparent.
-
+To run locally, run `npm ci`, copy `.env.example` to `.env.local`, and configure one supported
+provider with an API key and a model your account can access. Run `npm run dev`.
+Choose **Try sample project** for a populated example. Automated tests use fake provider replies.
+The AI endpoint runs with the Vite dev and preview servers. A static-only deployment needs a backend.
 
 ## Course
 AI-in-the-Loop in Software Project Cycle

@@ -4,9 +4,17 @@
 
 **Test date (UTC):** Baseline on main: 2026-11-28 17:59:55; first rerun on prompt-fix branch: 2026-11-28 18:01:21.  
 **Endpoint:** `http://localhost:5173/api/recommendations` (local Vite middleware).  
-**Test cases:** Twelve identical synthetic inputs across the two runs.  
+**Test cases:** Twelve identical synthetic inputs across the recorded baseline and subsequent reruns. The full, exact JSON request bodies T01–T12 are versioned in [ai_prompt_requests_v1.json](evaluation/ai_prompt_requests_v1.json) for reviewer reuse.  
 **Provider/model:** Live model returned responses, but provider/model are not captured in the supplied JSON; verify the private local environment and record model ID before final submission. Do not commit credentials.  
 **Commit SHA:** The initial baseline clone's HEAD was reported as `d101658` in an earlier screenshot. The first rerun branch's HEAD was not recorded in the uploaded log; record the exact SHA for the final repeat.
+
+## Versioned evaluation request fixtures
+
+The reproducible input fixture is [`docs/evaluation/ai_prompt_requests_v1.json`](evaluation/ai_prompt_requests_v1.json). It contains **all 12 complete request bodies**, with each case's `activity` (title and description), the two `preferences` (selected category and reason, including intentionally blank reasons), and `agreement` (category and condition) when supplied.
+
+For each case `T01` through `T12`, submit the JSON object in `cases[].request` as the **entire POST body** for `/api/recommendations` with `Content-Type: application/json`. The fixture is derived from the recorded `baseline_main.json` input objects and was checked field-for-field against the complete `rerun_v2.json` inputs; all 12 matched. The fixture contains no API credentials, model outputs, or private user accounts.
+
+The fixture is input-only: it does not guarantee identical model responses, and the evaluator's automatic checks and the human semantic rubric must still be applied to actual reruns. Keep the original live output JSON files separately as evaluation evidence. Never commit your `.env` or provider API keys.
 
 ## Evaluation method
 

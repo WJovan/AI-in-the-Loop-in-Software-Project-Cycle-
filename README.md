@@ -15,11 +15,17 @@ Open the local address printed by Vite in your terminal (usually `http://localho
 
 **Main workflow:** Create a project with two members and activities → enter both members' AI-use preferences → compare agreements and disagreements → choose and edit final policies → download the TXT agreement. To revisit a saved agreement in the same browser, select **Edit saved agreement**. You can also use the sample project to explore the workflow.
 
-**Optional AI Suggestions:** The main workflow does not require an AI key. If you want to test AI Suggestions, copy `.env.example` to `.env` in the repository root. In Windows PowerShell:
+**Optional AI Suggestions:** The main workflow does not require an AI key. If you want to test AI Suggestions, create `.env` from `.env.example` **only if `.env` does not already exist**. In Windows PowerShell:
 
 ```powershell
-Copy-Item .env.example .env
+if (Test-Path -LiteralPath '.env') {
+    Write-Host '.env already exists. Edit it to add any missing variables.'
+} else {
+    Copy-Item -LiteralPath '.env.example' -Destination '.env'
+}
 ```
+
+If `.env` already exists, open it and add only any missing variables without deleting or replacing existing API keys, model settings, or other values. Do **not** copy `.env.example` over an existing `.env` file.
 
 Add an API key for a provider you can access to your local `.env` file, for example `GEMINI_API_KEY=YOUR_PRIVATE_KEY`. Do not put real keys in README, screenshots, PRs, or GitHub. The server uses the first non-empty key in this order: Claude → GPT → Gemini. Restart `npm run dev` after changing `.env`. In the Compare or Agreement screens, select **AI suggestions** and review the draft before choosing to adopt it. AI availability and model access depend on your provider.
 

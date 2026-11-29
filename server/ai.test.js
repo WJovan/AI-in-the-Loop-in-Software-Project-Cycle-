@@ -16,9 +16,9 @@ async function start(t, options = {}) {
   t.after(() => new Promise(resolve => { server.closeAllConnections(); server.close(resolve); }));
   const url = `http://127.0.0.1:${server.address().port}`;
   return (options = {}) => new Promise((resolve, reject) => {
-    const { body, ...init } = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input), ...options };
+    const { body, path = "/api/recommendations", ...init } = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input), ...options };
     // Node HTTP accepts every ephemeral test port, including ports blocked by fetch.
-    const req = request(`${url}/api/recommendations`, init, response => {
+    const req = request(`${url}${path}`, init, response => {
       const chunks = [];
       response.on('data', chunk => chunks.push(chunk));
       response.on('error', reject);
@@ -368,5 +368,39 @@ test('AI failures return safe errors without exposing upstream details', async t
     assert.equal(calls, name === 'provider unavailable' ? 2 : 1);
     if (name === 'missing model') assert.match(data.error, /model was not found/);
     if (name === 'unsupported request') assert.match(data.error, /rejected the request/);
+  });
+});
+
+test('AI decisions validate rules, evidence and clarification responses', async t => {
+  const rules = 'Students must write code manually.';
+  const decision = { category: 'not_allowed', explanation: 'Write the submitted code yourself.', evidence: rules };
+  for (const [name, source, reply, status] of [
+    ['valid decision', rules, decision, 200],
+    ['missing rules', ' ', decision, 400],
+    ['invented quote', rules, { ...decision, evidence: 'AI is permitted.' }, 502],
+    ['permission without evidence', rules, { ...decision, evidence: '' }, 502],
+    ['unclear rules', 'Submit on Friday.', { category: 'needs_clarification', explanation: 'Ask whether AI can write code.', evidence: '' }, 200],
+  ]) await t.test(name, async t => {
+    const post = await start(t, { fetchImpl: async () => Response.json(output(reply)) });
+    const response = await post({ path: '/api/decisions', body: JSON.stringify({ ...input, rules: source }) });
+    assert.equal(response.status, status);
+    if (status === 200) assert.deepEqual(await response.json(), { ...reply, recommendations: [] });
+  });
+});
+
+test('activity recommendations follow the decision category', async t => {
+  const rules = 'AI may explain errors.';
+  const tip = 'Ask AI to explain the error message, then write and test your own fix.';
+  for (const [category, recommendations, status] of [
+    ['limited', [tip], 200], ['allowed', [tip], 200], ['limited', [], 502],
+    ['allowed', [tip, tip], 502], ['allowed', [null], 502],
+    ['not_allowed', [tip], 200], ['needs_clarification', [tip], 200],
+  ]) await t.test(category + ' with ' + JSON.stringify(recommendations), async t => {
+    const result = { category, explanation: 'See assignment rules.', evidence: rules, recommendations };
+    const post = await start(t, { fetchImpl: async () => Response.json(output(result)) });
+    const response = await post({ path: '/api/decisions', body: JSON.stringify({ ...input, rules }) });
+    assert.equal(response.status, status);
+    if (status === 200) assert.deepEqual((await response.json()).recommendations,
+      category === 'limited' || category === 'allowed' ? recommendations : []);
   });
 });

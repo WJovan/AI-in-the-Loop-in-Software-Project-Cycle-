@@ -1,5 +1,7 @@
 export const AI_REQUEST_TIMEOUT_MS = 60000;
 
+export const permitsAI = category => category === 'allowed' || category === 'limited';
+
 export const CATEGORIES = [
   { id: 'allowed', label: 'AI Allowed', short: 'Allowed' },
   { id: 'limited', label: 'AI Limited', short: 'Limited' },
@@ -64,6 +66,15 @@ export function isValidProject(data) {
 
 export function getAgreementText(project) {
   const rows = getComparison(project);
+  if (project.decisionMode === 'ai') {
+    return ['AI BOUNDARY POLICY', `Project: ${project.name}`, 'Assignment rules:', project.rules, '',
+      ...rows.flatMap(({ activity, final }) => [
+        `${activity.title}: ${CATEGORIES.find(c => c.id === final?.category)?.label ?? (final?.category === 'needs_clarification' ? 'Needs clarification' : 'Pending')}`,
+        final?.explanation || '', ...(final?.evidence ? [`Rule: ${final.evidence}`] : []),
+        ...(permitsAI(final?.category) && final.recommendations?.length
+          ? ['Recommended next steps:', ...final.recommendations.map(step => `- ${step}`)] : []), '',
+      ])];
+  }
   return [`AI BOUNDARY AGREEMENT`, `Project: ${project.name}`, `Members: ${project.members.join(' & ')}`, '', ...rows.flatMap(({activity, final}) => [`${activity.title}: ${CATEGORIES.find(x => x.id === final?.category)?.label || 'Not decided'}`, ...(final?.condition ? [`Condition: ${final.condition}`] : []), '']), 'Agreements must be reviewed and accepted by both members.'];
 }
 

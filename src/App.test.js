@@ -4,7 +4,7 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Window } from 'happy-dom';
 import { createServer } from 'vite';
-import { createProject } from './logic.js';
+import { createProject, getAgreementText } from './logic.js';
 
 test('agreement requires both members to answer every perspective', async (t) => {
   const server = await createServer({ server: { middlewareMode: true, hmr: false }, optimizeDeps: { noDiscovery: true }, appType: 'custom' });
@@ -276,5 +276,52 @@ test('agreement requires both members to answer every perspective', async (t) =>
       assert.equal(window.document.querySelector('.ai-panel'), null);
       assert.deepEqual(stored().agreement, { ...alignedPolicies, ...p.agreement });
     });
+  });
+  await t.test('AI project saves and exports the model decision despite aligned student votes', async t => {
+    const originalFetch = globalThis.fetch;
+    t.after(() => { globalThis.fetch = originalFetch; });
+    const p = createProject();
+    p.decisionMode = 'ai';
+    p.rules = 'Submitted code must be written without AI.';
+    p.activities = p.activities.filter(a => a.id === 'coding');
+    p.preferences = p.members.map(() => ({ coding: { category: 'allowed' } }));
+    const result = { category: 'not_allowed', explanation: 'Write the code manually.', evidence: p.rules };
+    globalThis.fetch = async (url, options) => {
+      assert.equal(url, '/api/decisions');
+      assert.equal(JSON.parse(options.body).rules, p.rules);
+      return Response.json(result);
+    };
+    window.localStorage.setItem('group09-ai-boundary-board-v1', JSON.stringify(p));
+    await act(() => root.render(React.createElement(App, { key: 'ai-policy' })));
+    const button = label => [...window.document.querySelectorAll('button')].find(b => b.textContent.includes(label));
+    await act(() => button('Agreement').click());
+    assert.equal(button('Export .txt').disabled, true);
+    await act(() => button('Get AI decision').click());
+    assert.equal(window.document.querySelector('blockquote').textContent, p.rules);
+    assert.equal(button('Export .txt').disabled, false);
+    const saved = JSON.parse(window.localStorage.getItem('group09-ai-boundary-board-v1'));
+    assert.deepEqual(saved.agreement.coding, result);
+    assert.ok(getAgreementText(saved).includes('Writing code: AI Not Allowed'));
+    assert.ok(getAgreementText(saved).includes('Rule: ' + p.rules));
+  });
+  await t.test('refresh an earlier limited decision and export its recommendations', async t => {
+    const p = createProject();
+    p.decisionMode = 'ai';
+    p.rules = 'AI may explain errors.';
+    p.activities = p.activities.filter(a => a.id === 'debug');
+    p.preferences = p.members.map(() => ({ debug: { category: 'limited' } }));
+    p.agreement.debug = { category: 'limited', explanation: 'Use AI for explanations.', evidence: p.rules };
+    const step = 'Ask AI what the error means and write the fix yourself.';
+    const originalFetch = globalThis.fetch;
+    t.after(() => { globalThis.fetch = originalFetch; });
+    globalThis.fetch = async () => Response.json({ ...p.agreement.debug, recommendations: [step] });
+    window.localStorage.setItem('group09-ai-boundary-board-v1', JSON.stringify(p));
+    await act(() => root.render(React.createElement(App, { key: 'saved-tips' })));
+    const button = label => [...window.document.querySelectorAll('button')].find(b => b.textContent.includes(label));
+    await act(() => button('Agreement').click());
+    await act(() => button('Refresh decision with recommendations').click());
+    assert.equal(window.document.querySelector('.agreement-card li').textContent, step);
+    const saved = JSON.parse(window.localStorage.getItem('group09-ai-boundary-board-v1'));
+    assert.ok(getAgreementText(saved).includes('- ' + step));
   });
 });

@@ -75,9 +75,9 @@ docs/AI_DECISION_WORKFLOW.md
 
 ## Decision 004: Merge Day Integration Record
 
-**Activity dates:** November 28–29, 2026 (Taipei time)  
-**Status:** Recorded after the merges; team/steward confirmation pending  
-**Initial code steward:** Kimi Jenson Tjan (曾健倫), as recorded in Decision 001  
+**Activity dates:** November 28–29, 2026 (Taipei time)
+**Status:** Recorded after the merges; team/steward confirmation pending
+**Initial code steward:** Kimi Jenson Tjan (曾健倫), as recorded in Decision 001
 **Merge Day steward:** Not independently confirmed in the available records
 
 ### Merge Plan and Order
@@ -122,8 +122,8 @@ ChatGPT (GPT-6) helped review recorded GitHub PR metadata and previously collect
 
 ## Decision 005: CP2 final integration and evidence status
 
-**Date:** November 29, 2026  
-**Status:** Recorded implementation and testing outcome; team/steward verification pending  
+**Date:** November 29, 2026
+**Status:** Recorded implementation and testing outcome; team/steward verification pending
 **Active members for CP2:** 黃金山 (112550177), 曾健倫 (112550114), 邱建錡 (112550132), as represented in the submitted worksheets. The original four-person team template is not evidence of instructor approval for a smaller team.
 
 **Implementation outcome:** The AI-led decision workflow proposed on November 28 in Decision 003 was implemented by 曾健倫 through [PR #23](https://github.com/WJovan/AI-in-the-Loop-in-Software-Project-Cycle-/pull/23), merged November 29. New projects use assignment rules and two students' preferences to generate simulated per-activity policies, quoted evidence, and permitted recommendations via `/api/decisions`. The result may also be `needs_clarification` when rules are missing, ambiguous, or contradictory. Previously saved human-led projects retain their earlier workflow.
@@ -143,3 +143,52 @@ ChatGPT (GPT-6) helped review recorded GitHub PR metadata and previously collect
 **Follow-up:** Obtain teammate sign-off on the retrospective worksheets and AI semantic outputs where possible. Reconcile the original individual-contribution minima with the three-member team through the course staff instead of presuming a waiver. Future project work should separately test stability of model decisions, especially evidence that is quoted correctly but interpreted incorrectly.
 
 **AI-use disclosure:** ChatGPT (GPT-6) helped collate this dated evidence and draft the documentation. All acceptance decisions, missing session records and independent human reviews remain the team's responsibility.
+
+
+## CP3 — AI Decision Prompt Refinement
+
+**Date:** December 2026
+**Contributor:** 黃金山
+**AI assistance:** ChatGPT
+**Branch:** `fix/cp3-ai-decision-clarification`
+
+### Context
+
+CP2 feedback identified insufficient semantic verification and prompt refinement for the main AI-led workflow.
+
+### AI assistance
+
+ChatGPT assisted with designing ten evaluation scenarios, reviewing live AI responses, identifying semantic failures, proposing two prompt refinements, and preparing evaluation documentation.
+
+### Human contribution
+
+The contributor executed the live evaluation scenarios, applied the prompt changes locally, inspected application outputs, and executed automated tests and the production build.
+
+### Evaluation results
+
+- Baseline: 8/10 scenarios passed.
+- First refinement: 8/10 scenarios passed.
+- Final refinement: 10/10 scenarios passed.
+- Automated regression tests: 133/133 passed.
+- Production build: successful.
+
+### Accepted decisions
+
+The final prompt uses activity-level policy classification, a structured decision procedure, explicit partial-permission handling, and few-shot examples.
+
+### Rejected alternatives
+
+The first refinement was superseded because it introduced a regression in final report policy classification.
+
+Further prompt changes were deferred after all ten known scenarios passed to avoid unnecessary changes before final submission.
+
+### Limitations
+
+The evaluation used known scenarios, including examples incorporated into the final prompt. The results do not establish general model accuracy. Independent human review and external user testing remain pending.
+
+### Evidence
+
+- `docs/CP3_AI_DECISION_EVALUATION.md`
+- `docs/AI_SYSTEM_PROMPT.md`
+- `PROMPT_CARD.md`
+- `server/ai.js`

@@ -171,3 +171,56 @@ Start with [docs/AI_SYSTEM_PROMPT.md](docs/AI_SYSTEM_PROMPT.md), then follow `bu
 Run `npm test` and `npm run build` to check the implementation. For a live evaluation, record the actual provider/model, date, input, raw output, displayed result, expected behavior, and pass/fail judgment. If a prompt is changed, retain the before/after results for the same cases and update the runtime prompt record and this card with the new implementation revision.
 
 For AI-assisted development, record all important AI use in [DECISIONS.md](DECISIONS.md): the date, tool/model, instruction or prompt summary, relevant output, human acceptance/changes/rejection and reasons, and any gap between intention and output. Record important choices and rejected alternatives there as well. PR descriptions should summarize the AI assistance and link the corresponding entry.
+
+
+## 9. CP3 Update — AI-Led Policy Decisions
+
+The AI-led workflow uses `/api/decisions` to determine activity-level AI-use policies based on simulated assignment rules.
+
+### Runtime prompt
+
+The authoritative runtime prompt is `decisionInstructions` in `server/ai.js`.
+
+### Decision categories
+
+| Category | Meaning |
+|---|---|
+| allowed | The activity is explicitly permitted without relevant restrictions. |
+| limited | Some forms of AI assistance are permitted while others are restricted. |
+| not_allowed | AI assistance for the activity is explicitly prohibited. |
+| needs_clarification | The applicable policy is missing, ambiguous, insufficient, or contradictory. |
+
+### Input and output
+
+The model receives the selected activity, assignment rules, and both members' preferences.
+
+The structured response contains:
+
+- `category`
+- `explanation`
+- `evidence`
+- `recommendations`
+
+Assignment rules are the authoritative source of policy. Student preferences provide context but cannot override these rules.
+
+Recommendations must comply with applicable restrictions. Decisions classified as `not_allowed` or `needs_clarification` must not contain recommended AI-use steps.
+
+### Prompt refinement
+
+The CP3 prompt introduces activity-level classification, a structured decision procedure, explicit partial-permission handling, and few-shot examples.
+
+### Evaluation evidence
+
+| Evaluation | Result |
+|---|---|
+| Baseline | 8/10 |
+| First refinement | 8/10 |
+| Final refinement | 10/10 |
+| Automated regression tests | 133/133 |
+| Production build | Successful |
+
+See [CP3 AI Decision Evaluation Report](docs/CP3_AI_DECISION_EVALUATION.md) for failure analysis, regression results, and evaluation limitations.
+
+The final result represents performance on known scenarios, not general model accuracy. Independent human evaluation and broader unseen-case testing remain pending.
+
+The AI decision is based on user-supplied assignment rules and does not constitute official instructor authorization.

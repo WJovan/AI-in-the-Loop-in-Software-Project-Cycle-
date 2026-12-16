@@ -192,3 +192,63 @@ The evaluation used known scenarios, including examples incorporated into the fi
 - `docs/AI_SYSTEM_PROMPT.md`
 - `PROMPT_CARD.md`
 - `server/ai.js`
+
+## CP3 - AI Reliability Improvement and Unseen Evaluation
+
+- Date: 2026-12-16
+- Human contributor: 黃金山
+- Branch: fix/cp3-ai-reliability
+- AI assistance: ChatGPT
+
+### Problem
+
+Intermittent Gemini API failures required repeated manual generation during live evaluation.
+
+### Accepted Changes
+
+- Maximum of three upstream attempts.
+- Exponential retry backoff.
+- Automatic recovery from transient HTTP errors and network failures.
+- Retry-After handling with bounded waiting.
+- Request timeout and cancellation verification.
+- Backend reliability logging.
+- Six additional automated regression tests.
+
+### Rejected Approaches
+
+- Unlimited automatic retries.
+- Automatic retries for quota errors.
+- Further prompt modification after unseen evaluation.
+- Treating successful generation as proof of semantic correctness.
+
+### Verification
+
+- Automated regression tests: 139/139 passed.
+- Production build: successful.
+- Known-case semantic evaluation: 10/10 passed.
+- Unseen semantic evaluation: 9/10 passed.
+- Live Generate success rate: 14/15.
+- Automatic recovery: 3/4 disrupted requests.
+
+### Human Review and AI Assistance
+
+ChatGPT assisted with implementation suggestions, test design, failure analysis, and documentation.
+
+The human contributor executed the application, performed live evaluation, inspected generated decisions, collected terminal logs, and ran regression tests.
+
+### Remaining Limitations
+
+- Internal evaluation with a limited number of scenarios.
+- Independent human review and peer approval remain pending.
+- Ambiguous policy boundaries remain a semantic limitation.
+- Automatic retry cannot guarantee provider availability.
+- Final timeout hardening was verified through automated tests rather than additional live experiments.
+
+### Evidence
+
+- docs/CP3_AI_DECISION_EVALUATION.md
+- docs/CP3_UNSEEN_EVALUATION.md
+- docs/CP3_AI_RELIABILITY.md
+- docs/evaluation/cp3/unseen-evaluation-results.csv
+- docs/evaluation/cp3/live-reliability-results.txt
+- docs/evaluation/cp3/automated-test-summary.txt

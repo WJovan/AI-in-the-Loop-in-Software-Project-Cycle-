@@ -1,0 +1,115 @@
+﻿[AI] { provider: 'Gemini', attempt: 1, status: 200 }
+[AI result] {
+  endpoint: '/api/decisions',
+  provider: 'Gemini',
+  status: 200,
+  durationMs: 2397
+}
+[AI] { provider: 'Gemini', attempt: 1, status: 200 }
+[AI result] {
+  endpoint: '/api/decisions',
+  provider: 'Gemini',
+  status: 200,
+  durationMs: 4257
+}
+[AI] { provider: 'Gemini', attempt: 1, status: 200 }
+[AI result] {
+  endpoint: '/api/decisions',
+  provider: 'Gemini',
+  status: 200,
+  durationMs: 3304
+}
+[AI] { provider: 'Gemini', attempt: 1, status: 200 }
+[AI result] {
+  endpoint: '/api/decisions',
+  provider: 'Gemini',
+  status: 200,
+  durationMs: 3018
+}
+[AI] { provider: 'Gemini', attempt: 1, status: 503 }
+[AI retry] { attempt: 1, waitMs: 2000 }
+[AI] { provider: 'Gemini', attempt: 2, status: 503 }
+[AI retry] { attempt: 2, waitMs: 4000 }
+[AI] { provider: 'Gemini', attempt: 3, status: 503 }
+[AI result] {
+  endpoint: '/api/decisions',
+  provider: 'Gemini',
+  status: 503,
+  durationMs: 10224
+}
+[AI] { provider: 'Gemini', attempt: 1, status: 200 }
+[AI result] {
+  endpoint: '/api/decisions',
+  provider: 'Gemini',
+  status: 200,
+  durationMs: 4240
+}
+[AI] { provider: 'Gemini', attempt: 1, status: 503 }
+[AI retry] { attempt: 1, waitMs: 2000 }
+[AI] { provider: 'Gemini', attempt: 2, status: 200 }
+[AI result] {
+  endpoint: '/api/decisions',
+  provider: 'Gemini',
+  status: 200,
+  durationMs: 6644
+}
+[AI] { provider: 'Gemini', attempt: 1, status: 503 }
+[AI retry] { attempt: 1, waitMs: 2000 }
+[AI] { provider: 'Gemini', attempt: 2, status: 200 }
+[AI result] {
+  endpoint: '/api/decisions',
+  provider: 'Gemini',
+  status: 200,
+  durationMs: 5036
+}
+[AI] { provider: 'Gemini', attempt: 1, status: 200 }
+[AI result] {
+  endpoint: '/api/decisions',
+  provider: 'Gemini',
+  status: 200,
+  durationMs: 3905
+}
+[AI] { provider: 'Gemini', attempt: 1, status: 200 }
+[AI result] {
+  endpoint: '/api/decisions',
+  provider: 'Gemini',
+  status: 200,
+  durationMs: 1175
+}
+[AI] { provider: 'Gemini', attempt: 1, status: 200 }
+[AI result] {
+  endpoint: '/api/decisions',
+  provider: 'Gemini',
+  status: 200,
+  durationMs: 3602
+}
+[AI] { provider: 'Gemini', attempt: 1, status: 200 }
+[AI result] {
+  endpoint: '/api/decisions',
+  provider: 'Gemini',
+  status: 200,
+  durationMs: 1094
+}
+[AI] { provider: 'Gemini', attempt: 1, status: 200 }
+[AI result] {
+  endpoint: '/api/decisions',
+  provider: 'Gemini',
+  status: 200,
+  durationMs: 2597
+}
+[AI] { provider: 'Gemini', attempt: 1, status: 503 }
+[AI retry] { attempt: 1, waitMs: 2000 }
+[AI] { provider: 'Gemini', attempt: 2, status: 200 }
+[AI result] {
+  endpoint: '/api/decisions',
+  provider: 'Gemini',
+  status: 200,
+  durationMs: 4697
+}
+[AI] { provider: 'Gemini', attempt: 1, status: 200 }
+[AI result] {
+  endpoint: '/api/decisions',
+  provider: 'Gemini',
+  status: 200,
+  durationMs: 3599
+}

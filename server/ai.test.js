@@ -251,7 +251,7 @@ test('persistent Gemini overload is reported as temporary service failure', asyn
   const response = await post();
   const data = await response.json();
   assert.equal(response.status, 503);
-  assert.equal(calls, 2);
+  assert.equal(calls, 3);
   assert.match(data.error, /Gemini.*temporarily busy/);
   assert.doesNotMatch(data.error, /configured model|private provider detail|gemini-secret/);
   assert.equal(data.provider, 'Gemini');
@@ -365,7 +365,7 @@ test('AI failures return safe errors without exposing upstream details', async t
     const data = await response.json();
     assert.equal(typeof data.error, 'string');
     assert.doesNotMatch(data.error, /test-private-key|internal details|private details/);
-    assert.equal(calls, name === 'provider unavailable' ? 2 : 1);
+    assert.equal(calls, name === 'provider unavailable' ? 3 : 1);
     if (name === 'missing model') assert.match(data.error, /model was not found/);
     if (name === 'unsupported request') assert.match(data.error, /rejected the request/);
   });
@@ -403,4 +403,176 @@ test('activity recommendations follow the decision category', async t => {
     if (status === 200) assert.deepEqual((await response.json()).recommendations,
       category === 'limited' || category === 'allowed' ? recommendations : []);
   });
+});
+
+test('Gemini recovers after two temporary failures', async t => {
+  let calls = 0;
+
+  const post = await start(t, {
+    env: { GEMINI_API_KEY: 'test-key' },
+    fetchImpl: async () => {
+      calls++;
+
+      if (calls < 3) {
+        return new Response('Temporary failure', {
+          status: 503
+        });
+      }
+
+      return Response.json(geminiOutput());
+    }
+  });
+
+  const response = await post();
+
+  assert.equal(response.status, 200);
+  assert.equal(calls, 3);
+});
+
+test('Gemini recovers after a network failure', async t => {
+  let calls = 0;
+
+  const post = await start(t, {
+    env: { GEMINI_API_KEY: 'test-key' },
+    fetchImpl: async () => {
+      calls++;
+
+      if (calls === 1) {
+        throw new TypeError('fetch failed');
+      }
+
+      return Response.json(geminiOutput());
+    }
+  });
+
+  const response = await post();
+
+  assert.equal(response.status, 200);
+  assert.equal(calls, 2);
+});
+
+test('Gemini quota errors are not retried', async t => {
+  let calls = 0;
+
+  const post = await start(t, {
+    env: { GEMINI_API_KEY: 'test-key' },
+    fetchImpl: async () => {
+      calls++;
+
+      return new Response('Quota exceeded', {
+        status: 429
+      });
+    }
+  });
+
+  const response = await post();
+
+  assert.equal(response.status, 429);
+  assert.equal(calls, 1);
+});
+
+test('AI decisions respect Retry-After before retrying', async t => {
+  let calls = 0;
+  const waits = [];
+  const rules = 'Students must write code manually.';
+  const decision = {
+    category: 'not_allowed',
+    explanation: 'Write the code independently.',
+    evidence: rules,
+    recommendations: []
+  };
+
+  const post = await start(t, {
+    retryDelayMs: 10,
+    requestTimeoutMs: 10000,
+    logger: {
+      info: (message, data) => {
+        if (message === '[AI retry]') waits.push(data.waitMs);
+      }
+    },
+    fetchImpl: async () => {
+      calls++;
+
+      if (calls === 1) {
+        return new Response('Temporary failure', {
+          status: 503,
+          headers: { 'Retry-After': '1' }
+        });
+      }
+
+      return Response.json(output(decision));
+    }
+  });
+
+  const response = await post({
+    path: '/api/decisions',
+    body: JSON.stringify({ ...input, rules })
+  });
+
+  assert.equal(response.status, 200);
+  assert.equal(calls, 2);
+  assert.deepEqual(waits, [1000]);
+});
+
+test('AI decisions stop when Retry-After exceeds timeout', async t => {
+  let calls = 0;
+
+  const post = await start(t, {
+    retryDelayMs: 10,
+    requestTimeoutMs: 100,
+    fetchImpl: async () => {
+      calls++;
+
+      return new Response('Temporary failure', {
+        status: 503,
+        headers: { 'Retry-After': '999999999' }
+      });
+    }
+  });
+
+  const response = await post({
+    path: '/api/decisions',
+    body: JSON.stringify({
+      ...input,
+      rules: 'Students must write code manually.'
+    })
+  });
+
+  assert.equal(response.status, 504);
+  assert.equal(calls, 1);
+});
+
+test('AI decisions cancel timed-out upstream requests', async t => {
+  let calls = 0;
+
+  const post = await start(t, {
+    requestTimeoutMs: 100,
+    fetchImpl: async (url, { signal }) => {
+      calls++;
+
+      return new Promise((resolve, reject) => {
+        if (signal.aborted) {
+          reject(signal.reason);
+          return;
+        }
+
+        signal.addEventListener(
+          'abort',
+          () => reject(signal.reason),
+          { once: true }
+        );
+      });
+    }
+  });
+
+  const response = await post({
+    path: '/api/decisions',
+    body: JSON.stringify({
+      ...input,
+      rules: 'Students must write code manually.'
+    })
+  });
+
+  assert.equal(response.status, 504);
+  assert.equal(calls, 1);
 });

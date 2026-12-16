@@ -1,0 +1,10 @@
+﻿Γ£ö saved agreement can be reopened once a valid final policy exists (0.2661ms)
+Γ£ö invalid or unrelated agreement entries do not trigger reopen (0.3009ms)
+Γä╣ tests 139
+Γä╣ suites 0
+Γä╣ pass 139
+Γä╣ fail 0
+Γä╣ cancelled 0
+Γä╣ skipped 0
+Γä╣ todo 0
+Γä╣ duration_ms 2788.2613

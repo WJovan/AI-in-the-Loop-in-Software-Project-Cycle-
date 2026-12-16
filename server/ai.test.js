@@ -438,7 +438,11 @@ test('Gemini recovers after a network failure', async t => {
       calls++;
 
       if (calls === 1) {
-        throw new TypeError('fetch failed');
+        throw new TypeError('fetch failed', {
+          cause: Object.assign(new Error('Connection refused'), {
+            code: 'ECONNREFUSED'
+          })
+        });
       }
 
       return Response.json(geminiOutput());
@@ -574,5 +578,187 @@ test('AI decisions cancel timed-out upstream requests', async t => {
   });
 
   assert.equal(response.status, 504);
+  assert.equal(calls, 1);
+});
+
+test('AI decisions do not retry permanent or ambiguous network errors', async t => {
+  const errors = [
+    new TypeError('Invalid request configuration'),
+    new TypeError('fetch failed'),
+    new TypeError('fetch failed', {
+      cause: Object.assign(new Error('Connection reset'), {
+        code: 'ECONNRESET'
+      })
+    }),
+    new TypeError('fetch failed', {
+      cause: Object.assign(new Error('Socket closed'), {
+        code: 'UND_ERR_SOCKET'
+      })
+    })
+  ];
+
+  for (const error of errors) {
+    let calls = 0;
+
+    const post = await start(t, {
+      fetchImpl: async () => {
+        calls++;
+        throw error;
+      }
+    });
+
+    const response = await post({
+      path: '/api/decisions',
+      body: JSON.stringify({
+        ...input,
+        rules: 'Students must write code manually.'
+      })
+    });
+
+    assert.equal(response.status, 502);
+    assert.equal(calls, 1);
+  }
+});
+
+test('AI decisions cancel upstream requests when the client disconnects', {
+  timeout: 5000
+}, async t => {
+  let calls = 0;
+  let client;
+  let upstreamSignal;
+  let resolveCancelled;
+
+  const cancelled = new Promise(resolve => {
+    resolveCancelled = resolve;
+  });
+
+  const handler = createRecommendationHandler({
+    env: { OPENAI_API_KEY: 'test-key' },
+    requestTimeoutMs: 30000,
+    logger: {
+      info(message, data) {
+        if (message === '[AI cancelled]') {
+          resolveCancelled(data);
+        }
+      }
+    },
+    fetchImpl: async (url, { signal }) => {
+      calls++;
+      upstreamSignal = signal;
+
+      return new Promise((resolve, reject) => {
+        signal.addEventListener(
+          'abort',
+          () => reject(signal.reason),
+          { once: true }
+        );
+
+        client.destroy();
+      });
+    }
+  });
+
+  const server = createServer((req, res) => {
+    handler(req, res, () => res.end());
+  });
+
+  await new Promise(resolve => {
+    server.listen(0, '127.0.0.1', resolve);
+  });
+
+  t.after(() => {
+    client?.destroy();
+    server.closeAllConnections();
+    return new Promise(resolve => server.close(resolve));
+  });
+
+  client = request(
+    `http://127.0.0.1:${server.address().port}/api/decisions`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    }
+  );
+
+  client.on('error', () => {});
+
+  client.end(JSON.stringify({
+    ...input,
+    rules: 'Students must write code manually.'
+  }));
+
+  const result = await cancelled;
+
+  assert.equal(upstreamSignal.aborted, true);
+  assert.equal(result.reason, 'client_disconnected');
+  assert.equal(calls, 1);
+});
+
+test('AI decisions cancel retry delays when the client disconnects', {
+  timeout: 5000
+}, async t => {
+  let calls = 0;
+  let client;
+  let resolveCancelled;
+
+  const cancelled = new Promise(resolve => {
+    resolveCancelled = resolve;
+  });
+
+  const handler = createRecommendationHandler({
+    env: { OPENAI_API_KEY: 'test-key' },
+    retryDelayMs: 10000,
+    requestTimeoutMs: 30000,
+    logger: {
+      info(message, data) {
+        if (message === '[AI retry]') {
+          client.destroy();
+        }
+
+        if (message === '[AI cancelled]') {
+          resolveCancelled(data);
+        }
+      }
+    },
+    fetchImpl: async () => {
+      calls++;
+      return new Response('Temporary failure', {
+        status: 503
+      });
+    }
+  });
+
+  const server = createServer((req, res) => {
+    handler(req, res, () => res.end());
+  });
+
+  await new Promise(resolve => {
+    server.listen(0, '127.0.0.1', resolve);
+  });
+
+  t.after(() => {
+    client?.destroy();
+    server.closeAllConnections();
+    return new Promise(resolve => server.close(resolve));
+  });
+
+  client = request(
+    `http://127.0.0.1:${server.address().port}/api/decisions`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    }
+  );
+
+  client.on('error', () => {});
+
+  client.end(JSON.stringify({
+    ...input,
+    rules: 'Students must write code manually.'
+  }));
+
+  const result = await cancelled;
+
+  assert.equal(result.reason, 'client_disconnected');
   assert.equal(calls, 1);
 });

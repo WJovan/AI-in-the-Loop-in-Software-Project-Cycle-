@@ -3,6 +3,19 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 const categories = CATEGORIES.map(c => c.id);
 const transientStatuses = [408, 500, 502, 503, 504, 529];
+
+// Retry only identifiable connection-stage failures.
+// Other failures may occur after the provider received the request.
+const retryableConnectionCodes = new Set([
+  'ECONNREFUSED',
+  'EAI_AGAIN',
+  'UND_ERR_CONNECT_TIMEOUT',
+]);
+
+function isRetryableConnectionError(error) {
+  const code = error?.cause?.code || error?.code;
+  return retryableConnectionCodes.has(code);
+}
 const text = (maxLength) => ({ type: 'string', minLength: 1, maxLength, description: `Non-empty text, at most ${maxLength} characters.` });
 const schema = {
   type: 'object', additionalProperties: false, required: ['summary', 'questions', 'options', 'strongReasonConflict'],
@@ -202,6 +215,7 @@ export function createRecommendationHandler({ env = {}, fetchImpl = fetch, retry
     if (!decision && path !== '/api/recommendations') return next();
     const startedAt = Date.now();
     const send = (status, data) => {
+      if (res.destroyed || res.writableEnded) return;
       logger.info('[AI result]', {
         endpoint: path,
         provider: providerName || 'unconfigured',
@@ -232,9 +246,28 @@ export function createRecommendationHandler({ env = {}, fetchImpl = fetch, retry
     if (!validInput(input)) return send(400, { error: 'Select valid policies. Keep reasons within 2,000 characters and agreement conditions within 500 characters.' });
     // Only this activity, two perspectives and the optional proposed policy are sent.
     input = { ...(decision ? { rules: input.rules } : {}), activity: { title: input.activity.title, description: input.activity.description || '' }, preferences: input.preferences.map(p => ({ category: p.category, reason: p.reason || '' })), ...(input.agreement ? { agreement: { category: input.agreement.category, condition: input.agreement.condition || '' } } : {}) };
+    const clientController = new AbortController();
+
+    const onClientClose = () => {
+      if (!res.writableEnded) {
+        clientController.abort();
+      }
+    };
+
+    res.once('close', onClientClose);
+
+    if (res.destroyed) {
+      clientController.abort();
+    }
+
+    const signal = AbortSignal.any([
+      AbortSignal.timeout(requestTimeoutMs),
+      clientController.signal,
+    ]);
+
     try {
+      signal.throwIfAborted();
       const request = buildRequest(provider, input, decision);
-      const signal = AbortSignal.timeout(requestTimeoutMs);
       let response;
       for (let attempt = 1; attempt <= 3; attempt++) {
         signal.throwIfAborted();
@@ -250,8 +283,7 @@ export function createRecommendationHandler({ env = {}, fetchImpl = fetch, retry
           if (signal.aborted) throw error;
 
           const networkFailure =
-            error instanceof TypeError ||
-            error.message === 'fetch failed';
+            isRetryableConnectionError(error);
 
           logger.info('[AI]', {
             provider: providerName,
@@ -266,6 +298,8 @@ export function createRecommendationHandler({ env = {}, fetchImpl = fetch, retry
           await delay(waitMs, undefined, { signal });
           continue;
         }
+
+        signal.throwIfAborted();
 
         logger.info('[AI]', {
           provider: providerName,
@@ -304,6 +338,7 @@ export function createRecommendationHandler({ env = {}, fetchImpl = fetch, retry
         return send(transient ? 503 : response.status === 429 ? 429 : 502, { error, provider: providerName, upstreamStatus: response.status });
       }
       const result = await response.json();
+      signal.throwIfAborted();
       const suggestion = JSON.parse(readResponse(provider.name, result));
       if (decision) {
         const { category, explanation, evidence } = suggestion;
@@ -334,11 +369,23 @@ export function createRecommendationHandler({ env = {}, fetchImpl = fetch, retry
       if (input.agreement && suggestion.options.some(o => o.category !== input.agreement.category)) throw new Error('Suggested policy does not match the selected agreement');
       return send(200, suggestion);
     } catch (error) {
+      if (clientController.signal.aborted) {
+        logger.info('[AI cancelled]', {
+          endpoint: path,
+          provider: providerName,
+          reason: 'client_disconnected',
+          durationMs: Date.now() - startedAt,
+        });
+        return;
+      }
+
       const timedOut = error.name === 'TimeoutError' || error.name === 'AbortError';
       const message = timedOut ? `${providerName} took too long to respond. Please try again.`
         : error.message === 'fetch failed' ? `${providerName} could not be reached. Please check the server connection and try again.`
         : 'AI could not produce a valid suggestion. Please try again.';
       return send(timedOut ? 504 : 502, { error: message, provider: providerName });
+    } finally {
+      res.removeListener('close', onClientClose);
     }
   };
 }

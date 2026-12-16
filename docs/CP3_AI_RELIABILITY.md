@@ -16,7 +16,7 @@ The backend reliability mechanism includes:
 
 - Automatic retries for supported transient HTTP errors.
 
-- Automatic retries for recognized network failures.
+- Automatic retries only for recognized connection-stage failures: ECONNREFUSED, EAI_AGAIN, and UND_ERR_CONNECT_TIMEOUT.
 
 - Exponential backoff of two and four seconds by default.
 
@@ -160,3 +160,51 @@ Further testing is required before making broader reliability claims.
 - No prompt modifications were made during reliability implementation.
 
 The live evaluation was conducted before the final timeout hardening changes. The final changes were verified through automated regression tests and a successful production build.
+
+## 11. Peer Review Revision (PR #26)
+
+Date: December 16, 2026
+
+Following peer review, the reliability implementation was refined to address network error classification and client disconnection handling.
+
+### Accepted changes
+
+- Restrict network retries to identifiable connection-stage failures.
+- Do not retry generic TypeError exceptions or ambiguous connection failures.
+- Avoid retrying connection resets and socket failures when the provider may already have received the request.
+- Combine client disconnection cancellation with the existing request timeout.
+- Cancel pending upstream requests and retry delays when the client disconnects.
+- Avoid writing responses to disconnected clients.
+- Record client cancellations separately from completed requests.
+- Remove the client close listener after request processing.
+- Replace garbled test evidence with a clean TAP summary.
+
+### Regression verification
+
+| Metric | Result |
+|---|---:|
+| Previous tests | 139 |
+| Current tests | 142 |
+| Passed | 142 |
+| Failed | 0 |
+| Cancelled | 0 |
+| Skipped | 0 |
+| Test execution duration | 2673.2145 ms |
+
+The three additional tests cover permanent and ambiguous network errors, cancellation of pending upstream requests, and cancellation of retry delays after client disconnection.
+
+The existing network recovery test was updated to use an identifiable connection-stage failure.
+
+### Remaining limitations
+
+The revised retry policy reduces duplicate request risk but cannot guarantee exactly-once provider execution. HTTP retries may still result in repeated provider processing. Client cancellation cannot undo work already completed by the provider.
+
+The live reliability metrics in Sections 4 and 5 were collected before these peer review revisions. The new cancellation and error-classification behavior was verified using simulated upstream responses and local HTTP connections.
+
+No AI decision prompt changes were made.
+
+### Evidence
+
+- server/ai.js
+- server/ai.test.js
+- docs/evaluation/cp3/automated-test-summary.txt

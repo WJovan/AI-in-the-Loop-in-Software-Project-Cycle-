@@ -75,9 +75,9 @@ docs/AI_DECISION_WORKFLOW.md
 
 ## Decision 004: Merge Day Integration Record
 
-**Activity dates:** November 28–29, 2026 (Taipei time)
-**Status:** Recorded after the merges; team/steward confirmation pending
-**Initial code steward:** Kimi Jenson Tjan (曾健倫), as recorded in Decision 001
+**Activity dates:** November 28–29, 2026 (Taipei time)  
+**Status:** Recorded after the merges; team/steward confirmation pending  
+**Initial code steward:** Kimi Jenson Tjan (曾健倫), as recorded in Decision 001  
 **Merge Day steward:** Not independently confirmed in the available records
 
 ### Merge Plan and Order
@@ -122,8 +122,8 @@ ChatGPT (GPT-6) helped review recorded GitHub PR metadata and previously collect
 
 ## Decision 005: CP2 final integration and evidence status
 
-**Date:** November 29, 2026
-**Status:** Recorded implementation and testing outcome; team/steward verification pending
+**Date:** November 29, 2026  
+**Status:** Recorded implementation and testing outcome; team/steward verification pending  
 **Active members for CP2:** 黃金山 (112550177), 曾健倫 (112550114), 邱建錡 (112550132), as represented in the submitted worksheets. The original four-person team template is not evidence of instructor approval for a smaller team.
 
 **Implementation outcome:** The AI-led decision workflow proposed on November 28 in Decision 003 was implemented by 曾健倫 through [PR #23](https://github.com/WJovan/AI-in-the-Loop-in-Software-Project-Cycle-/pull/23), merged November 29. New projects use assignment rules and two students' preferences to generate simulated per-activity policies, quoted evidence, and permitted recommendations via `/api/decisions`. The result may also be `needs_clarification` when rules are missing, ambiguous, or contradictory. Previously saved human-led projects retain their earlier workflow.

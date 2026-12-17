@@ -1,0 +1,11 @@
+﻿ID,Activity,Expected,Actual,Result,GenerateClicks,UpstreamAttempts,AutomaticRetries,SuccessfulDurationMs
+U01,Data Visualization,limited,limited,PASS,2,4,2,4240
+U02,Literature Review,not_allowed,not_allowed,PASS,1,2,1,6644
+U03,Presentation Rehearsal,allowed,allowed,PASS,1,2,1,5036
+U04,Data Collection,needs_clarification,needs_clarification,PASS,1,1,0,3905
+U05,Statistical Analysis,needs_clarification,needs_clarification,PASS,1,1,0,1175
+U06,Database Design,not_allowed,not_allowed,PASS,1,1,0,3602
+U07,Language Translation,limited,limited,PASS,1,1,0,1094
+U08,UI Design,allowed,allowed,PASS,1,1,0,2597
+U09,Software Testing,limited,limited,PASS,1,2,1,4697
+U10,Peer Review,needs_clarification,limited,FAIL,1,1,0,3599

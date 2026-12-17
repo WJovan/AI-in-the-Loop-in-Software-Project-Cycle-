@@ -192,3 +192,125 @@ The evaluation used known scenarios, including examples incorporated into the fi
 - `docs/AI_SYSTEM_PROMPT.md`
 - `PROMPT_CARD.md`
 - `server/ai.js`
+
+## CP3 - AI Reliability Improvement and Unseen Evaluation
+
+- Date: 2026-12-16
+- Human contributor: 黃金山
+- Branch: fix/cp3-ai-reliability
+- AI assistance: ChatGPT
+
+### Problem
+
+Intermittent Gemini API failures required repeated manual generation during live evaluation.
+
+### Accepted Changes
+
+- Maximum of three upstream attempts.
+- Exponential retry backoff.
+- Automatic recovery from transient HTTP errors and network failures.
+- Retry-After handling with bounded waiting.
+- Request timeout and cancellation verification.
+- Backend reliability logging.
+- Six additional automated regression tests.
+
+### Rejected Approaches
+
+- Unlimited automatic retries.
+- Automatic retries for quota errors.
+- Further prompt modification after unseen evaluation.
+- Treating successful generation as proof of semantic correctness.
+
+### Verification
+
+- Automated regression tests: 139/139 passed.
+- Production build: successful.
+- Known-case semantic evaluation: 10/10 passed.
+- Unseen semantic evaluation: 9/10 passed.
+- Live Generate success rate: 14/15.
+- Automatic recovery: 3/4 disrupted requests.
+
+### Human Review and AI Assistance
+
+ChatGPT assisted with implementation suggestions, test design, failure analysis, and documentation.
+
+The human contributor executed the application, performed live evaluation, inspected generated decisions, collected terminal logs, and ran regression tests.
+
+### Remaining Limitations
+
+- Internal evaluation with a limited number of scenarios.
+- Independent human review and peer approval remain pending.
+- Ambiguous policy boundaries remain a semantic limitation.
+- Automatic retry cannot guarantee provider availability.
+- Final timeout hardening was verified through automated tests rather than additional live experiments.
+
+### Evidence
+
+- docs/CP3_AI_DECISION_EVALUATION.md
+- docs/CP3_UNSEEN_EVALUATION.md
+- docs/CP3_AI_RELIABILITY.md
+- docs/evaluation/cp3/unseen-evaluation-results.csv
+- docs/evaluation/cp3/live-reliability-results.txt
+- docs/evaluation/cp3/automated-test-summary.txt
+
+## CP3 - Prompt Card Rewrite (PR #26)
+
+- Date: 2026-12-17
+- Contributor: 黃金山
+- AI tool/model: ChatGPT (GPT-6.2)
+- Related PR: #26
+- Implementation reference: bb5f2d6
+
+### What we asked the AI to do
+
+Rewrite PROMPT_CARD.md according to the latest peer review feedback.
+Make the AI-led decision workflow the primary subject, preserve the
+legacy agreement workflow separately, and align the documentation
+with the current backend, frontend, and recorded evaluation evidence.
+
+### What the AI produced
+
+ChatGPT inspected repository source files and evaluation records,
+then drafted a complete replacement for PROMPT_CARD.md using the
+eight-section structure requested by the reviewer.
+
+The draft covers the runtime decision procedure, six few-shot
+examples, input and output contracts, DecisionBoard behavior,
+retry and cancellation handling, evaluation evidence, limitations,
+and maintenance instructions.
+
+### Human contribution and decisions
+
+The contributor applied the documentation rewrite locally and
+checked the resulting section structure, encoding, Git diff,
+and working tree status.
+
+A full rewrite was selected instead of another appended section
+because the previous organization no longer reflected the primary
+AI-led workflow.
+
+No runtime code, prompts, test cases, or evaluation results were
+changed.
+
+### Gap between intention and output
+
+The initial AI-generated draft described the legacy missing-reason
+handling ambiguously. A subsequent source comparison identified
+that the questions list is emptied when both reasons are missing.
+The documentation was corrected accordingly.
+
+Repeated discussion of the U10 failure was also reduced.
+
+The documentation does not introduce new live evaluation results
+or claim independent human validation. Final peer approval of
+this documentation revision remains pending.
+
+### Evidence
+
+- PROMPT_CARD.md
+- server/ai.js
+- src/DecisionBoard.jsx
+- src/App.jsx
+- docs/CP3_AI_DECISION_EVALUATION.md
+- docs/CP3_UNSEEN_EVALUATION.md
+- docs/CP3_AI_RELIABILITY.md

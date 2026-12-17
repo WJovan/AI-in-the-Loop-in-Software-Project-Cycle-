@@ -3,6 +3,19 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 const categories = CATEGORIES.map(c => c.id);
 const transientStatuses = [408, 500, 502, 503, 504, 529];
+
+// Retry only identifiable connection-stage failures.
+// Other failures may occur after the provider received the request.
+const retryableConnectionCodes = new Set([
+  'ECONNREFUSED',
+  'EAI_AGAIN',
+  'UND_ERR_CONNECT_TIMEOUT',
+]);
+
+function isRetryableConnectionError(error) {
+  const code = error?.cause?.code || error?.code;
+  return retryableConnectionCodes.has(code);
+}
 const text = (maxLength) => ({ type: 'string', minLength: 1, maxLength, description: `Non-empty text, at most ${maxLength} characters.` });
 const schema = {
   type: 'object', additionalProperties: false, required: ['summary', 'questions', 'options', 'strongReasonConflict'],
@@ -189,7 +202,7 @@ function readResponse(name, result) {
   return content.filter(c => c.type === 'output_text').map(c => c.text).join('');
 }
 
-export function createRecommendationHandler({ env = {}, fetchImpl = fetch, retryDelayMs = 1000 } = {}) {
+export function createRecommendationHandler({ env = {}, fetchImpl = fetch, retryDelayMs = 2000, requestTimeoutMs = AI_REQUEST_TIMEOUT_MS, logger = console } = {}) {
   const provider = [
     { name: 'claude', apiKey: env.ANTHROPIC_API_KEY?.trim(), model: env.ANTHROPIC_MODEL?.trim() || 'claude-haiku-5-5' },
     { name: 'openai', apiKey: env.OPENAI_API_KEY?.trim(), model: env.OPENAI_MODEL?.trim() || 'gpt-5.4-mini' },
@@ -200,7 +213,15 @@ export function createRecommendationHandler({ env = {}, fetchImpl = fetch, retry
     const path = req.url?.split('?')[0];
     const decision = path === '/api/decisions';
     if (!decision && path !== '/api/recommendations') return next();
+    const startedAt = Date.now();
     const send = (status, data) => {
+      if (res.destroyed || res.writableEnded) return;
+      logger.info('[AI result]', {
+        endpoint: path,
+        provider: providerName || 'unconfigured',
+        status,
+        durationMs: Date.now() - startedAt,
+      });
       res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify(data));
     };
@@ -225,21 +246,86 @@ export function createRecommendationHandler({ env = {}, fetchImpl = fetch, retry
     if (!validInput(input)) return send(400, { error: 'Select valid policies. Keep reasons within 2,000 characters and agreement conditions within 500 characters.' });
     // Only this activity, two perspectives and the optional proposed policy are sent.
     input = { ...(decision ? { rules: input.rules } : {}), activity: { title: input.activity.title, description: input.activity.description || '' }, preferences: input.preferences.map(p => ({ category: p.category, reason: p.reason || '' })), ...(input.agreement ? { agreement: { category: input.agreement.category, condition: input.agreement.condition || '' } } : {}) };
+    const clientController = new AbortController();
+
+    const onClientClose = () => {
+      if (!res.writableEnded) {
+        clientController.abort();
+      }
+    };
+
+    res.once('close', onClientClose);
+
+    if (res.destroyed) {
+      clientController.abort();
+    }
+
+    const signal = AbortSignal.any([
+      AbortSignal.timeout(requestTimeoutMs),
+      clientController.signal,
+    ]);
+
     try {
+      signal.throwIfAborted();
       const request = buildRequest(provider, input, decision);
-      const signal = AbortSignal.timeout(AI_REQUEST_TIMEOUT_MS);
       let response;
-      for (let attempt = 0; attempt < 2; attempt++) {
+      for (let attempt = 1; attempt <= 3; attempt++) {
         signal.throwIfAborted();
-        response = await fetchImpl(request.url, {
-          method: 'POST',
-          headers: { ...request.headers, 'Content-Type': 'application/json' },
-          body: JSON.stringify(request.body),
-          signal,
+
+        try {
+          response = await fetchImpl(request.url, {
+            method: 'POST',
+            headers: { ...request.headers, 'Content-Type': 'application/json' },
+            body: JSON.stringify(request.body),
+            signal,
+          });
+        } catch (error) {
+          if (signal.aborted) throw error;
+
+          const networkFailure =
+            isRetryableConnectionError(error);
+
+          logger.info('[AI]', {
+            provider: providerName,
+            attempt,
+            status: networkFailure ? 'network_error' : 'request_error',
+          });
+
+          if (!networkFailure || attempt === 3) throw error;
+
+          const waitMs = retryDelayMs * (2 ** (attempt - 1));
+          logger.info('[AI retry]', { attempt, waitMs });
+          await delay(waitMs, undefined, { signal });
+          continue;
+        }
+
+        signal.throwIfAborted();
+
+        logger.info('[AI]', {
+          provider: providerName,
+          attempt,
+          status: response.status,
         });
-        if (!transientStatuses.includes(response.status) || attempt === 1) break;
+
+        if (!transientStatuses.includes(response.status) || attempt === 3) break;
+
+        let waitMs = retryDelayMs * (2 ** (attempt - 1));
+        const retryAfter = response.headers.get('retry-after');
+
+        if (retryAfter && retryDelayMs > 0) {
+          const seconds = Number(retryAfter);
+          const retryMs = Number.isFinite(seconds)
+            ? seconds * 1000
+            : Date.parse(retryAfter) - Date.now();
+
+          if (Number.isFinite(retryMs)) {
+            waitMs = Math.min(requestTimeoutMs, Math.max(waitMs, retryMs));
+          }
+        }
+
         await response.body?.cancel();
-        await delay(retryDelayMs, undefined, { signal });
+        logger.info('[AI retry]', { attempt, waitMs });
+        await delay(waitMs, undefined, { signal });
       }
       if (!response.ok) {
         const transient = transientStatuses.includes(response.status);
@@ -252,6 +338,7 @@ export function createRecommendationHandler({ env = {}, fetchImpl = fetch, retry
         return send(transient ? 503 : response.status === 429 ? 429 : 502, { error, provider: providerName, upstreamStatus: response.status });
       }
       const result = await response.json();
+      signal.throwIfAborted();
       const suggestion = JSON.parse(readResponse(provider.name, result));
       if (decision) {
         const { category, explanation, evidence } = suggestion;
@@ -282,11 +369,23 @@ export function createRecommendationHandler({ env = {}, fetchImpl = fetch, retry
       if (input.agreement && suggestion.options.some(o => o.category !== input.agreement.category)) throw new Error('Suggested policy does not match the selected agreement');
       return send(200, suggestion);
     } catch (error) {
+      if (clientController.signal.aborted) {
+        logger.info('[AI cancelled]', {
+          endpoint: path,
+          provider: providerName,
+          reason: 'client_disconnected',
+          durationMs: Date.now() - startedAt,
+        });
+        return;
+      }
+
       const timedOut = error.name === 'TimeoutError' || error.name === 'AbortError';
       const message = timedOut ? `${providerName} took too long to respond. Please try again.`
         : error.message === 'fetch failed' ? `${providerName} could not be reached. Please check the server connection and try again.`
         : 'AI could not produce a valid suggestion. Please try again.';
       return send(timedOut ? 504 : 502, { error: message, provider: providerName });
+    } finally {
+      res.removeListener('close', onClientClose);
     }
   };
 }

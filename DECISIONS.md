@@ -314,3 +314,58 @@ this documentation revision remains pending.
 - docs/CP3_AI_DECISION_EVALUATION.md
 - docs/CP3_UNSEEN_EVALUATION.md
 - docs/CP3_AI_RELIABILITY.md
+
+## CP3 - Cross-Device Shared Projects: Design and Server Side
+
+- Date: 2026-12-17 to 2026-12-18
+- Contributor: James
+- AI tool/model: Claude Code with Claude Opus 5.5 (`claude-opus-5-5`); the task description was prepared with Codex (model version not recorded)
+- Branch: `feat/cross-device-synchronization`
+- Related PR: not opened yet
+- Report: `docs/CP3_CROSS_DEVICE_INTEGRATION.md`
+
+### What we asked the AI to do
+
+Plan and build cross-device collaboration for AI-led projects. Member A creates a shared project and member B joins it from another device; each member enters only their own preferences, and both see the same comparison, AI decisions and TXT export. The task description, which is not stored in this repository, set the approach: a REST API served by the existing Vite development and preview servers, polling for changes, and storage in server memory. It also required keeping single-device and older projects working, stopping concurrent changes from overwriting each other, avoiding outdated or duplicate AI requests, keeping the existing AI decision format, leaving environment settings and API keys unchanged, adding regression tests, and changing existing tests only with James's permission.
+
+### What the AI produced
+
+Claude Code drafted a written plan with the details below; the plan is not stored in this repository. This entry covers the design and the server side, which Claude Code then built: `server/sessions.js` keeps shared projects in memory, `server/sessionHandler.js` serves the `/api/sessions` routes, `vite.config.js` adds these routes to `npm run dev` and `npm run preview`, and `server/sessions.test.js` adds 22 tests. Claude Code also wrote the report and this entry, and ran the automated tests, production build, smoke test and mutation check for the server side that the report describes.
+
+### Human contribution and decisions
+
+James set the approach and the requirements in the task description and approved Claude Code's plan on 2026-12-17, before any code was written. He decided that only member A edits the assignment rules and the list of activities, and that each member sees the other's answers as soon as they are saved. He also reviewed the report and asked for changes to it.
+
+### Accepted decisions
+
+- Devices ask the server for changes about once per second, and the server answers 204 when nothing has changed, so each member sees the other's changes without reloading.
+- Shared projects are kept in the memory of the Node process that runs `npm run dev` or `npm run preview`. A project is deleted after 12 hours without requests, and at most 50 can be open at once.
+- Member B joins once with an 8-character invite code that is valid for 1 hour. Each member is identified by a random token, of which the server stores only a SHA-256 hash. After 10 wrong codes from one network address, joining from that address is refused until 10 minutes after the first wrong code.
+- Each request saves one change. The assignment rules and each member's answer for each activity have their own revision number, so a change based on an outdated version is rejected with HTTP 409 instead of overwriting a newer one.
+- Only member A edits the assignment rules and activities, and each member edits only their own answers. The server identifies the member from the token, not from the request data.
+- AI decisions are cleared in the same situations as in the single-device workflow, and one decision runs at a time per project, so outdated or duplicate requests are avoided. These server functions are tested but have no HTTP route yet.
+
+### Rejected alternatives
+
+- WebSockets or server-sent events: changes would arrive instantly, but they add more moving parts than a two-person tool needs.
+- A database or files: projects would survive a restart, which classroom demos and tests do not need.
+- User accounts and passwords: out of scope for this course project.
+- Sending the whole project from each device: the last upload would erase the other member's answers.
+- Hiding answers until both members have answered: answers would be more independent, but James preferred immediate visibility.
+- Letting each device call the existing `/api/decisions` endpoint: only the device that asked would receive the result, and two devices asking at once would duplicate the model call.
+
+### Gap between intention and output
+
+- A few details were chosen during implementation rather than in the approved plan: the numbers in the join limit (10 wrong codes, 10 minutes) and the 2-minute limit after which an AI decision counts as stuck. James has not reviewed them yet.
+- The server refuses requests larger than 16 KB, so assignment rules longer than about 5,400 Chinese characters cannot be saved, although the page allows 8,000 characters. This was found after the server side was built and has not been fixed.
+- Shared AI decisions cannot be requested yet, because no route exposes the server functions.
+- All shared projects are lost when the server process stops or restarts.
+- The checks used simulated data and scripted requests on one computer, and no live AI call was made. Review of the code by another team member remains pending.
+
+### Evidence
+
+- docs/CP3_CROSS_DEVICE_INTEGRATION.md
+- server/sessions.js
+- server/sessionHandler.js
+- server/sessions.test.js
+- vite.config.js

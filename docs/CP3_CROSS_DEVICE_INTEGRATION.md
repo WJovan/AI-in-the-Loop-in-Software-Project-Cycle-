@@ -41,7 +41,7 @@ So far the work adds or changes these files:
 | `server/sessions.js` (new) | Keeps shared projects on the server and enforces the behavior described in Section 4. |
 | `server/sessionHandler.js` (new) | HTTP routes under `/api/sessions`. Like the existing AI endpoint in `server/ai.js`, they refuse requests that a browser sends from another website (same-origin check) and accept changes only as JSON. |
 | `vite.config.js` (changed) | Adds these routes to `npm run dev` and `npm run preview`. The AI endpoint setup is unchanged. |
-| `src/sharedClient.js` (new) | Keeps one browser tab in sync with a shared project: it reads changes, saves this member's edits and reports a sync status. It does not depend on React. |
+| `src/sharedClient.js` (new) | Keeps one browser tab in sync with a shared project: it reads changes, saves this member's edits and reports a sync status. It also keeps unsaved edits, the step being shown and the activity being answered in the tab's storage, so that reloading the page loses none of them (see "Page reloads" in Section 4). It does not depend on React. |
 | `src/useSharedProject.js` (new) | A React hook that connects a page to `src/sharedClient.js`. |
 | `src/SessionPanel.jsx` (new) | The panel for starting or joining a shared project, the notices shown in a shared project (invite code, conflicts, connection problems, errors) and the names of the sync statuses. |
 | `src/App.jsx` (changed) | Shows the shared project when this tab has one and sends each change to the server; otherwise works as before. |
@@ -50,7 +50,9 @@ So far the work adds or changes these files:
 | `src/sharedClient.test.js` (new) | 21 tests in which several clients work against the real server routes. |
 | `src/useSharedProject.test.js` (new) | 1 test of the hook under React StrictMode. |
 | `src/sharedProject.test.js` (new) | 5 tests in which copies of the app act as separate devices against the real server routes. |
-| `DECISIONS.md` (changed) | Adds an entry that records the design decisions and the AI assistance for the server side. |
+| `src/sharedClientReload.test.js` (new) | 6 tests of keeping unsaved edits, the step and the activity when a page is reloaded, with clients working against the real server routes. |
+| `src/sharedProjectReload.test.js` (new) | 4 tests in which copies of the app reload a page of a shared project and show the note about missing answers on the Compare page. |
+| `DECISIONS.md` (changed) | Adds entries that record the design decisions and the AI assistance for the server side and for page reloads. |
 | `docs/CP3_CROSS_DEVICE_INTEGRATION.md` (new) | This report. |
 
 No other existing file was changed, and no existing test was modified. Section 5 describes what the tests cover.
@@ -68,7 +70,7 @@ A *token* is a random secret that identifies one member. Every request after cre
 
 ## 4. Design Decisions
 
-The task description (see Section 8) set the general approach: a REST API served by Vite middleware (request handlers that run inside the `npm run dev` and `npm run preview` servers, like the existing AI endpoint), polling, and storage in server memory. Claude Code then drafted a written plan with the details below, and James approved it on 2026-12-17, before any code was written; the plan is not stored in this repository. A few details were not part of that plan and were chosen during implementation: the numbers in the join limit (10 wrong codes, 10 minutes), the 2-minute limit after which an AI decision counts as stuck, and the details listed at the end of "Client synchronization" and "Shared-project pages". James has not reviewed these yet.
+The task description (see Section 8) set the general approach: a REST API served by Vite middleware (request handlers that run inside the `npm run dev` and `npm run preview` servers, like the existing AI endpoint), polling, and storage in server memory. Claude Code then drafted a written plan with the details below, and James approved it on 2026-12-17, before any code was written; the plan is not stored in this repository. A few details were not part of that plan and were chosen during implementation: the numbers in the join limit (10 wrong codes, 10 minutes), the 2-minute limit after which an AI decision counts as stuck, and the details listed at the end of "Client synchronization" and "Shared-project pages". James has not reviewed these yet. The handling of page reloads described in "Page reloads" was added later, after James tested the pages on two devices.
 
 ### Getting updates
 
@@ -123,7 +125,7 @@ Not chosen: letting each device call the existing `/api/decisions` endpoint. The
 - When the server refuses an edit, for example text over a length limit, the edit stays on screen, the status becomes rejected and the error shows the server's message. The edit is sent again only after the member changes it.
 - An unsaved edit for an activity that was removed on another device is dropped, and the client reports this to the page. No message appears when the member removed the activity themselves.
 - Polling pauses while the page is hidden. The client reads at once when the page is shown again or when the browser reports that it is back online.
-- Each tab stores its `sessionId`, seat and token in its own `sessionStorage`, apart from the single-device project in `localStorage`. A reloaded tab continues the shared project, and leaving removes the stored values.
+- Each tab stores its `sessionId`, seat and token in its own `sessionStorage`, apart from the single-device project in `localStorage`, and also its unsaved edits (see "Page reloads"). A reloaded tab continues the shared project, and leaving removes the stored values.
 - `flush()` sends pending edits at once, without waiting for a typing pause, and reports whether everything was saved. It returns false when something cannot be saved yet (offline, a conflict, a rejected edit or an expired project) or when the member leaves first. `hasUnsavedEdits()` tells whether any edit or activity change is still unconfirmed. The pages call `flush()` when the member opens another page and before leaving the project (see "Shared-project pages"); switching between activities on the Preferences page does not need it, because each answer is saved on its own.
 - The status given to the page is one of: idle (no shared project in this tab), connecting, saving, synced, offline, conflict, rejected, or expired (the project is gone or this tab is no longer a member).
 
@@ -147,6 +149,7 @@ Not chosen: saving every keystroke at once, which would send one request per cha
 - The top bar shows the sync status with the member's own name, and "Leave shared project" in place of Reset. The footer says that the shared project is kept in the server's memory.
 - Notices show the invite code, a conflict with buttons to keep one's own version or use the latest one, a lost connection, a project that is no longer available, and errors from the server. All of them except the invite notices say that an edit is not saved or needs a choice, so they stay at the top of the window while the member scrolls, for example down to the answer being typed.
 - Leaving forgets the membership in this tab, and an invite code works only once, so the member cannot return to the project from this tab. Leave therefore first sends pending edits, then asks for confirmation, and warns when some edits are not saved, for example while offline. When the project is already gone, Leave does not ask.
+- While answers are missing, the Compare page says that "View AI decisions" becomes available once both members have answered every activity, and how many activities each member still has to answer, for example "You have 1 activity left, and Jamie has 3 activities left." A reloaded page returns to the step and activity it showed before (see "Page reloads").
 - AI decisions are not yet available in shared projects: the Agreement page says so and does not show the decision board.
 
 These page details were added during implementation and have not yet been reviewed by James:
@@ -156,6 +159,31 @@ These page details were added during implementation and have not yet been review
 - the message on the Agreement page while AI decisions are not available in shared projects.
 
 Not chosen: showing the other member's answers on the Preferences page as well. The Compare page already shows both members' answers side by side.
+
+### Page reloads
+
+In this section, a page is a page in the browser, and a step is one of the four steps in the app's menu (Project setup, Preferences, Compare and Agreement).
+
+James tested a shared project on two devices on the same network with `npm run dev`, with member B on an iPad mini. The test used a version of the app that also contained unfinished work on shared AI decisions. When B's Wi-Fi was turned off and on again, B's page reloaded as soon as the connection returned. It then showed Project setup instead of the step B had been working on, and the answers B had given while offline were gone. James also reported that AI decisions could not be requested and that the page did not say why.
+
+A reproduction on one computer (see "Reload check" in Section 5) showed these causes:
+
+- The page that `npm run dev` serves includes Vite's development client, which reloads the page once it can reach the server again after losing the connection. A production build served by `npm run preview` does not include it, but a member can still reload the page, and a browser may reload a page by itself, for example a tab left in the background on a phone or tablet.
+- Unsaved edits were kept only in the page's memory, and the current step and activity only in the page's React state, so a reload lost them.
+- The Agreement step, where AI decisions are requested, opens only once both members have answered every activity. Because B's offline answers were lost, it stayed locked on both devices, and the Compare page did not say what was missing.
+
+After Claude Code explained these causes and proposed the changes below, James asked for them to be made before shared AI decisions are added:
+
+- `src/sharedClient.js` writes the member's unsaved edits to the tab's `sessionStorage` whenever they change, together with the project's `sessionId` and the member's seat. A reloaded page restores them only for the same project and member, ignores anything stored there that is not a valid edit for this member, and sends them after its first successful read, each against the revision it started from. The rules in "Saving changes" and "Client synchronization" therefore still apply: an edit for an item that was changed elsewhere in the meantime becomes a conflict instead of overwriting the newer version, and a value that was still being sent when the page reloaded is treated like a save whose reply was lost. Saved edits are removed from storage, and all of them are removed when the member leaves or the project is no longer available.
+- `src/App.jsx` has the client store the step being shown and the position of the activity being answered in the tab's `sessionStorage` for this shared project, and a reloaded page returns to them. If the list of activities has become shorter than that position, for example because an activity was removed on another device, the page shows the last activity; this also applies without a reload.
+- While answers are missing, the Compare page says how many activities each member still has to answer (see "Shared-project pages"). The offline notice adds that unsaved edits are also kept if the page reloads, but not if the tab is closed, and a reloaded page that cannot reach the server says that its unsaved edits are kept.
+
+Not chosen:
+
+- Turning off the automatic reload of `npm run dev`. It would not prevent reloads by the member or the browser, and it would change the development server for the whole app.
+- Keeping unsaved edits in `localStorage`, where they would also survive closing the tab. A closed tab loses the membership anyway (see "Client synchronization"), so such edits could never be sent, and `localStorage` is shared by all tabs of a browser, while each tab can belong to a different shared project or member.
+
+James has not yet reviewed these changes, including the wording of the new messages.
 
 ## 5. Verification
 
@@ -177,6 +205,10 @@ The review by a separate AI agent and the browser check took place on 2026-12-17
 | Production build (`npm run build`) | Same | Passed |
 | Mutation check, pages | Same | All 22 deliberate faults were detected in the final run (see below) |
 | Browser check | The shared-project pages before the notice change described below, with `npm run dev`, in up to three tabs of one browser | The pages worked as described below; one problem was found and fixed |
+| Automated tests (`npm test`) | Page reloads (see "Page reloads" in Section 4) | 213/213 passed in each of 3 runs; 10 come from the two new test files |
+| Production build (`npm run build`) | Same | Passed |
+| Mutation check, page reloads | Same | All 25 deliberate faults were detected |
+| Reload check | Same, with `npm run dev` and `npm run preview`, in two tabs of one browser, one of them behind a relay that stood in for its Wi-Fi | The pages worked as described below |
 
 ### Server tests
 
@@ -216,6 +248,26 @@ The page tests also passed in 5 consecutive runs on their own, without React war
 
 One earlier full run of `npm test` failed: `src/sharedProject.test.js` stopped with an error before any of its 5 tests finished. This file and `src/App.test.js` each start a Vite server, and `node --test` runs them at the same time. When `node_modules/.vite` holds no valid cache of prepared dependencies, as after `npm ci`, both servers rebuild the cache and move their result into that folder, and Windows refuses the second move (`EPERM`) if both finish at almost the same moment. Before the failed run, the cache had been written by a test run in a temporary copy of the project that shared the same `node_modules` folder. The page tests now keep their Vite cache in a folder of their own, `node_modules/.vite-shared-project-test`. A script that started two Vite servers with these settings at the same moment reproduced the error in 4 of 10 attempts with one shared cache folder and in none of 10 with separate folders. The error is rare in the suite itself: in a copy of the project, 30 runs of the suite or of these two files, started from an emptied or outdated cache without the separate folder, all passed. The three full runs in the table, the five runs above and the mutation check of the pages were made after this change.
 
+### Page reload tests
+
+`src/sharedClientReload.test.js` uses the same setup as the client tests. A reload is simulated by stopping one client and starting a new one with the same tab storage; the stopped client sends nothing more and no longer writes to that storage, like a page that has been replaced. The tests cover:
+
+- answers and a reason given offline are kept through a reload while the server is still unreachable, and saved after the latest version is read once it answers again;
+- a save that reached the server while its reply was still on its way when the page reloaded, after which the member had kept typing, is neither lost nor reported as a conflict;
+- a kept edit of the assignment rules, which a second tab of the same member changed in the meantime, becomes a conflict instead of overwriting the other tab's text, and keeping one's own version then saves it;
+- kept edits are restored only for the same project and member, and not when they contain the other member's answer, rules from member B, an unknown policy, an invalid revision or an invalid value;
+- the stored step and activity belong to one shared project, and leaving removes them together with the kept edits and the membership;
+- a project that the server no longer has removes the kept edits.
+
+`src/sharedProjectReload.test.js` uses the same setup as the page tests, with a Vite cache folder of its own, `node_modules/.vite-shared-reload-test`, for the reason given above. A reload is simulated by removing one copy of the app and opening a new one with the same tab storage. The tests cover:
+
+- Member B answers one activity online, then two more and a reason offline, and the page is reloaded while the server is still unreachable. The new page says that the unsaved edits are kept. Once the connection returns, B's page shows Preferences at the same activity with the answer and the reason, and A's Compare page shows all three answers. A's page also returns to Compare after a reload.
+- On the Compare page, each member sees how many activities they and the partner still have to answer, with "1 activity" in the singular. Once every activity has both answers, the note is replaced by the text shown before this change, "The model uses the assignment rules to decide each policy.", and "View AI decisions" and the Agreement step become available.
+- When member A removes the last activity while member B is answering it, B's page moves to the new last activity, also after a reload.
+- A project saved only on this device still shows "The model uses the assignment rules to decide each policy." on its Compare page while answers are missing.
+
+The two files also passed in 3 consecutive runs on their own, without React warnings. No existing test was modified.
+
 ### Browser check
 
 The pages were used with `npm run dev` in a browser based on Chromium 156, in up to three tabs on one computer. Each tab keeps its own `sessionStorage`, so two tabs can act as the two members. The following worked as designed:
@@ -231,7 +283,24 @@ One problem was found. In a tab 536 pixels wide, the conflict notice and the syn
 
 At a phone size (375 pixels wide, emulated in the same browser), the panel and the invite code fit the screen, but the top bar wraps "Leave shared project" onto three lines.
 
-Not checked in the browser: a lost connection, a project lost by the server, invite expiry, and clicking "Copy code", which would have replaced the contents of the computer's clipboard. Other browsers, real phones and two separate devices were not used.
+Not checked in this browser check: a lost connection (checked later; see "Reload check"), a project lost by the server, invite expiry, and clicking "Copy code", which would have replaced the contents of the computer's clipboard. Other browsers, real phones and two separate devices were not used.
+
+### Reload check
+
+A copy of the working tree without an `.env` file was served on 127.0.0.1, first by Vite's development server and then, as a production build, by Vite's preview server, both with the project's `vite.config.js`. Member A used a tab that opened the server directly. Member B used a second tab that reached the server through a relay, a small program on the same computer that passes the tab's traffic on to the server and stood in for B's Wi-Fi: stopping the relay cut B's connection, and starting it again restored it. Both tabs were in the browser used for the browser check.
+
+Before the changes in "Page reloads", the same procedure with the development server, on the same version as James's test, showed what James had seen: B's page reloaded 47 ms after the connection returned. It showed Project setup, and of B's answers it showed only the one given online. A's Compare page still showed B's other answers as "Not selected", "View AI decisions" and the Agreement step stayed disabled, and nothing on the page said why.
+
+With the changes and the development server:
+
+- B answered one activity online. After the relay was stopped, B answered two more activities and typed a reason, and the status showed "Offline · edits kept".
+- When the relay was started again, B's page reloaded by itself. It showed the same activity on the Preferences page with B's answer and reason, and the status became "Synced". A's Compare page showed all three of B's answers and the reason.
+- A's Compare page said "“View AI decisions” becomes available once both members have answered every activity. You have 4 activities left, and Jamie has 1 activity left.", and the button and the Agreement step were disabled. At 768 × 1024 pixels, the size of an iPad mini held upright (emulated in the same browser), the note took two lines beside the button.
+- Reloading B's page on the Compare page returned it to the Compare page.
+
+The production build has no development client, so the page does not reload by itself. B answered two activities after the relay was stopped and then reloaded the page, and the browser showed its own error page because the page could not be loaded. After the relay was started again and the page was opened again in the same tab, it showed the same activity with B's answers, the status became "Synced", and A's Compare page showed the answers.
+
+Not checked: these changes on a real iPad or any second device, in Safari or other browsers, and a reload in which the page loads but the server cannot be reached; the page reload tests cover the last case.
 
 ### Server smoke test
 
@@ -272,12 +341,21 @@ Pages (`src/App.jsx`, `src/SessionPanel.jsx` and `hasUnsavedEdits()` in `src/sha
 
 The first run had 21 faults. All made the tests fail, but one (offering "Switch to second member") did so only after about two minutes, when the test process ran out of memory: a failed comparison of a page element made Node try to print the whole simulated page. The assertions were changed to compare true/false values instead, and that fault then failed the test in under a second. The fault for the invite-expiry notice was added together with its test. In the final run, the page tests failed in all 22 cases, each within 6 seconds.
 
+Page reloads (`src/sharedClient.js`, `src/App.jsx` and `src/SessionPanel.jsx`), checked with the two page reload test files. Each of the 25 faults removed one of these safeguards:
+
+- Keeping edits (4): writing unsaved edits to the tab's storage; restoring them when the page loads; sending them after the first read; keeping a value that was still being sent as possibly saved.
+- Checking kept edits (7): restoring them only for the same project; only for the same member; rules only for member A; only the member's own answers; only known policies; only valid revisions; only valid values for a save whose reply may have been lost.
+- Removing kept data (4): removing the kept edits when leaving; removing the stored step and activity when leaving; removing the kept edits when the project is no longer available; using the stored step and activity only for their own project.
+- Pages (10): returning to the step; returning to the activity; storing them; moving to the last activity when the list has become shorter; showing the note about missing answers; counting this member's and the partner's answers rather than member A's and member B's; "1 activity" in the singular; no such note in a project saved only on this device; mentioning kept edits while a reloaded page cannot reach the server; the sentence about reloads in the offline notice.
+
+The tests failed in all 25 cases, each within 9 seconds.
+
 ## 6. Limitations
 
 ### Not yet tested or reviewed
 
-- Two separate devices, real phones, other browsers, and access over a local network. The pages were used only in tabs of one browser on one computer (see "Browser check" in Section 5).
-- A lost connection, or a project lost by the server, in a real browser. The page and client tests simulate both in Node.
+- The changes in "Page reloads" on two separate devices, on phones or tablets, and in other browsers. James's test on two devices over a local network, with an iPad mini as member B, took place before these changes and found the problems they address. Apart from that test, the pages were used only in tabs of one browser on one computer (see "Browser check" and "Reload check" in Section 5).
+- A project lost by the server, in a real browser; the page and client tests simulate it in Node. Apart from James's test, a lost connection was checked in a browser only through the relay described in "Reload check".
 - The 15-second request limit.
 - Calls to a live AI provider. None were made.
 - Use by people outside the team.
@@ -287,7 +365,9 @@ The first run had 21 faults. All made the tests fail, but one (offering "Switch 
 
 - Shared projects exist only in the memory of one Node process. Stopping `npm run dev` or `npm run preview` deletes every shared project. `npm run dev` also restarts itself, which deletes them too, whenever `vite.config.js`, a file it loads (`server/ai.js`, `server/sessions.js`, `server/sessionHandler.js` or `src/logic.js`) or an `.env` file changes.
 - Assignment rules longer than about 5,400 Chinese characters cannot be saved, although the page allows 8,000 characters: the server refuses requests larger than 16 KB (16,384 bytes), and each Chinese character takes 3 bytes. The client keeps such text on screen and shows the server's message.
-- Unsaved edits exist only in the tab's memory, so closing or reloading the tab before they are saved loses them.
+- Unsaved edits are kept in the tab's `sessionStorage`, so they survive a reload of the page but not closing the tab, which also loses the membership (see below).
+- With `npm run dev`, a page that lost its connection to the server still reloads itself once the connection returns; it now keeps the step, the activity and the unsaved edits. `npm run preview` does not reload the page.
+- The Preferences page remembers the position of the activity being answered, not the activity itself. If an activity before it is removed, for example on another device, the page shows the following activity instead, also after a reload.
 - A save that reaches the server only after the client has stopped waiting for it (15 seconds) can still be applied. If the member has changed that answer back to its saved value in the meantime, the late save replaces the member's choice. This case is not tested.
 - AI decisions and the TXT export are not yet available in shared projects; the Agreement page says so.
 - A tab's membership is stored only in its `sessionStorage`, which the browser clears when the tab is closed; choosing Leave removes it as well. Because an invite code works only once, member B cannot rejoin the same project after that, and member A can only create a new project.
@@ -301,7 +381,9 @@ The first run had 21 faults. All made the tests fail, but one (offering "Switch 
 
 In the checks described in Section 5, the server side and the client synchronization code behaved as designed. Two simulated members could create and join a shared project, save their own answers without overwriting each other and read the same project state, and AI decisions were cleared in the same situations as in the single-device workflow. The client kept unsaved edits through network failures, conflicting changes, refused edits and late replies. A review by a separate AI agent found that an earlier version of the client could overwrite a change made in another tab without reporting a conflict; this and the other problems it found were fixed and are covered by tests, except the server's size limit described in Section 6. In the page tests, two copies of the app acting as separate devices could start and join a shared project, answer at the same time and see both answers and the same comparison without reloading, while the project saved on each device stayed unchanged. Two tabs of a real browser acting as the two members could do the same; that check found a conflict notice outside the visible part of a scrolled page, which was fixed. The automated suite passed 203/203 tests in each of three runs after a test-setup problem that had made one earlier run fail was fixed (see "Page tests" in Section 5). The production build succeeded, and in the final runs the mutation checks detected every deliberate fault.
 
-These results come from automated tests, a simulated browser page, scripted requests and tabs of one browser, all on one computer. The pages have not been used on two devices or a phone, AI decisions and the TXT export are not available in shared projects, and no live AI call was made.
+James then tested the pages on two devices, with an iPad mini as member B, using a version of the app that also contained unfinished work on shared AI decisions. After B's connection was lost and restored, B's page reloaded, returned to Project setup and lost the answers given offline, and nothing explained why AI decisions could not be requested. A reloaded page now keeps the member's unsaved edits, step and activity, and the Compare page says how many answers are missing before "View AI decisions" becomes available; in the version this report describes, that button leads to the notice that AI decisions cannot be requested in a shared project yet. With these changes the suite passed 213/213 tests in each of three runs, the build succeeded, the mutation check detected all 25 deliberate faults, and the reload check in one browser behaved as designed.
+
+Apart from James's test on two devices, these results come from automated tests, a simulated browser page, scripted requests and tabs of one browser, all on one computer. The changes for page reloads have not been tested on two devices or on a phone or tablet, AI decisions and the TXT export are not available in shared projects, and no live AI call was made.
 
 ## 8. AI Assistance
 
@@ -309,5 +391,5 @@ These results come from automated tests, a simulated browser page, scripted requ
 |---|---|
 | Tool and model | Claude Code with Claude Opus 5.5 (`claude-opus-5-5`). |
 | Starting material | A written task description prepared with the AI coding assistant Codex (model version not recorded). It is not stored in this repository; the next row summarizes it. Claude Code also read this repository's `README.md`, `CLAUDE.md`, `DECISIONS.md` and source code. |
-| What was asked | Plan and build cross-device collaboration for AI-led projects: two members on different devices each enter their own preferences, and both get the same comparison, AI decisions and TXT export. The description set the approach (Vite middleware with a REST API, polling, and storage in server memory) and these requirements: keep single-device and older projects working; stop concurrent changes from overwriting each other; avoid outdated or duplicate AI requests; keep the existing AI decision format and checks; leave environment settings and API keys as they are; keep the changes modular and backward compatible; add regression tests, and change existing tests only with James's permission; follow the project's documentation and AI disclosure rules. So far the server side, the client synchronization and the shared-project pages have been built; shared AI decisions and the TXT export have not. |
-| What it produced | The design in Section 4, the code and test files listed in Section 2, this report and the entry in `DECISIONS.md`. It also ran the checks in Section 5. |
+| What was asked | Plan and build cross-device collaboration for AI-led projects: two members on different devices each enter their own preferences, and both get the same comparison, AI decisions and TXT export. The description set the approach (Vite middleware with a REST API, polling, and storage in server memory) and these requirements: keep single-device and older projects working; stop concurrent changes from overwriting each other; avoid outdated or duplicate AI requests; keep the existing AI decision format and checks; leave environment settings and API keys as they are; keep the changes modular and backward compatible; add regression tests, and change existing tests only with James's permission; follow the project's documentation and AI disclosure rules. So far the server side, the client synchronization and the shared-project pages have been built; shared AI decisions and the TXT export have not. After testing the pages on two devices, James also asked Claude Code why member B's page lost its answers after the connection returned and why AI decisions could not be requested, and then to fix these problems before adding shared AI decisions (see "Page reloads" in Section 4). |
+| What it produced | The design in Section 4, the code and test files listed in Section 2, this report and the entries in `DECISIONS.md`. It also ran the checks in Section 5. |

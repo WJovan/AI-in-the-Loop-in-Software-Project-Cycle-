@@ -100,7 +100,7 @@ export function SharedNotices({ shared }) {
     {/* These notices stay at the top of the window while the member scrolls, for example down to
         the answer being typed, because they say that an edit is not saved or needs a choice. */}
     {needsAttention && <div className="shared-notices shared-alerts">
-      {status === 'offline' && <div className="shared-notice warn" role="status"><p>Cannot reach the server. Your edits stay on this page and are saved when the connection returns.</p></div>}
+      {status === 'offline' && <div className="shared-notice warn" role="status"><p>Cannot reach the server. Your edits stay on this page and are saved when the connection returns. They are also kept if the page reloads, but not if this tab is closed.</p></div>}
       {status === 'expired' && <div className="shared-notice warn" role="alert"><p>{error || 'This shared project is no longer available.'} Choose “Leave shared project” to continue on this device.</p></div>}
       {conflicts.map(field => <div className="shared-notice warn" key={field} role="alert"><p>{changed(field)} changed in another tab or on another device before your edit was saved. Keep your version, or use the latest one?</p><div className="notice-actions"><button type="button" className="outline-btn" onClick={() => client.resolveConflict(field, 'mine')}>Keep mine</button><button type="button" className="outline-btn" onClick={() => client.resolveConflict(field, 'latest')}>Use latest</button></div></div>)}
       {error && status !== 'expired' && <div className="shared-notice warn" role="alert"><p>{error}</p><button type="button" className="text-btn" onClick={() => client.clearError()}>Dismiss <X size={15}/></button></div>}

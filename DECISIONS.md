@@ -369,3 +369,54 @@ James set the approach and the requirements in the task description and approved
 - server/sessionHandler.js
 - server/sessions.test.js
 - vite.config.js
+
+## CP3 - Cross-Device Shared Projects: Keeping Unsaved Edits, Step and Activity When a Page Reloads
+
+- Date: 2026-12-18
+- Contributor: James
+- AI tool/model: Claude Code with Claude Opus 5.5 (`claude-opus-5-5`)
+- Branch: `feat/cross-device-synchronization`
+- Related PR: not opened yet
+- Report: `docs/CP3_CROSS_DEVICE_INTEGRATION.md`, section "Page reloads"
+
+### What we asked the AI to do
+
+James tested a shared project on two devices with `npm run dev`, with member B on an iPad mini, using a version of the app that also contained unfinished work on shared AI decisions. When B's Wi-Fi was turned off and on again, B's browser page reloaded and showed Project setup instead of the step of the app B had been working on (the app's menu has four steps: Project setup, Preferences, Compare and Agreement), and the answers B had given offline were gone. AI decisions could not be requested, and the page did not say why. James asked Claude Code why this happened. After Claude Code explained the causes and proposed changes, he asked it to make them as a correction to the shared-project pages, to be committed before the work on shared AI decisions.
+
+### What the AI produced
+
+Claude Code reproduced the problem on one computer, with a relay program standing in for B's Wi-Fi, and found three causes: Vite's development client reloads the page once the connection to the server returns; unsaved edits were kept only in the page's memory, and the current step and activity only in its React state; and the Agreement step, where AI decisions are requested, stays locked until both members have answered every activity, without any message saying so. It then changed `src/sharedClient.js` to keep unsaved edits in the tab's `sessionStorage` and send them after a reload, `src/App.jsx` to return a reloaded page to its step and activity and to show on the Compare page how many activities each member still has to answer, and `src/SessionPanel.jsx` to say in the offline notice what a reload keeps. It added `src/sharedClientReload.test.js` (6 tests) and `src/sharedProjectReload.test.js` (4 tests), updated the report, wrote this entry and ran the checks that the report lists for page reloads.
+
+### Human contribution and decisions
+
+James found the problem in his own test on two devices, described what he saw and asked for the fix after Claude Code explained the causes. He decided that the fix is committed before the work on shared AI decisions. He has not yet reviewed the changes.
+
+### Accepted decisions
+
+- Unsaved edits are kept in the tab's `sessionStorage` together with the project's `sessionId` and the member's seat. A reloaded page sends them after its first successful read, each against the revision it started from, so an item changed elsewhere in the meantime becomes a conflict instead of being overwritten.
+- A value that was still being sent when the page reloaded is treated like a save whose reply was lost, so finding it on the server is not reported as a conflict.
+- Kept edits are restored only for the same project and member and only if they are valid edits for that member. They are removed once saved, when the member leaves and when the project is no longer available.
+- A reloaded page returns to the step it showed and to the position of the activity being answered. If the list of activities has become shorter than that position, the page shows the last activity.
+- While answers are missing, the Compare page says that "View AI decisions" becomes available once both members have answered every activity, and how many activities each member still has to answer.
+
+### Rejected alternatives
+
+- Turning off the automatic reload of `npm run dev`: it would not prevent reloads by the member or the browser, and it would change the development server for the whole app.
+- Keeping unsaved edits in `localStorage`: they would survive closing the tab, but a closed tab also loses the membership, so they could never be sent, and `localStorage` is shared by all tabs of a browser.
+
+### Gap between intention and output
+
+- The changes were checked with automated tests, a mutation check and a reload check in one browser on one computer, not on two devices, a real iPad or Safari.
+- Closing the tab still loses unsaved edits, together with the membership.
+- With `npm run dev`, the page still reloads itself when the connection returns; it now keeps the step, the activity and the unsaved edits.
+- The page remembers the position of the activity being answered, not the activity itself, so removing an earlier activity moves the page to the following one.
+- The wording of the new messages was chosen by Claude Code, and James has not reviewed it yet.
+
+### Evidence
+
+- docs/CP3_CROSS_DEVICE_INTEGRATION.md
+- src/sharedClient.js
+- src/App.jsx
+- src/SessionPanel.jsx
+- src/sharedClientReload.test.js
+- src/sharedProjectReload.test.js

@@ -5,6 +5,10 @@ import { CATEGORIES } from './logic.js';
 
 // Stored per tab in sessionStorage, apart from the single-device project in localStorage.
 export const SHARED_SESSION_KEY = 'group09-ai-boundary-board-shared-v1';
+// Also per tab: the member's unsaved edits and what the page shows, so that reloading the page
+// loses neither (see storeEdits and getView). Closing the tab clears them, like the membership.
+export const SHARED_EDITS_KEY = 'group09-ai-boundary-board-shared-edits-v1';
+export const SHARED_VIEW_KEY = 'group09-ai-boundary-board-shared-view-v1';
 
 // Field names match the server's per-field revisions.
 export const preferenceField = (seat, activityId) => `pref:${seat}:${activityId}`;
@@ -47,6 +51,28 @@ function readSession(storage) {
     }
   } catch { /* unreadable storage means no saved shared project */ }
   return null;
+}
+
+// An edit this member can make: the rules text for member A, or a known policy and/or a reason
+// for one of the member's own answers.
+function isEditValue(field, value, seat) {
+  if (field === 'rules') return seat === 0 && typeof value === 'string';
+  if (parseField(field)?.seat !== seat || value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const parts = Object.entries(value);
+  return parts.length > 0 && parts.every(([key, part]) => key === 'category' ? categoryIds.includes(part) : key === 'reason' && typeof part === 'string');
+}
+
+// The unsaved edits that an earlier page of this tab kept for the same membership. Anything else
+// stored under the key, such as edits for another shared project, is ignored.
+function readEdits(storage, session) {
+  if (!session) return [];
+  try {
+    const value = JSON.parse(storage?.getItem(SHARED_EDITS_KEY) ?? 'null');
+    if (value?.sessionId !== session.sessionId || value.seat !== session.seat || !Array.isArray(value.edits)) return [];
+    return value.edits.filter(edit => Array.isArray(edit) && typeof edit[0] === 'string'
+      && isEditValue(edit[0], edit[1]?.value, session.seat) && Number.isSafeInteger(edit[1].base) && edit[1].base >= 0
+      && (edit[1].unconfirmed === undefined || isEditValue(edit[0], edit[1].unconfirmed, session.seat)));
+  } catch { return []; }
 }
 
 /**
@@ -106,6 +132,12 @@ export function createSharedClient({
   const listeners = new Set();
   const inflight = new Set();
   let cache = { snapshot: null, draftsVersion: -1, project: null };
+  let storedEdits;                // the text this page last wrote under SHARED_EDITS_KEY; unset until its first write
+  // Unsaved edits kept by this tab's page before it was reloaded. They are sent after the first
+  // read, which shows whether the server already has them.
+  for (const [field, { value, base, unconfirmed }] of readEdits(storage, session)) {
+    drafts.set(field, { value, version: nextVersion++, base, unconfirmed, lostAt: unconfirmed === undefined ? undefined : readsStarted });
+  }
   let state = buildState();
 
   function currentStatus() {
@@ -156,7 +188,26 @@ export function createSharedClient({
     };
   }
 
+  // Keeps this member's unsaved edits in the tab's storage, so that a reload of the page does not
+  // lose them. A value still being sent is kept as possibly saved, because its request may reach
+  // the server even if the page reloads before the reply arrives.
+  function storeEdits() {
+    const edits = session && !expired ? [...drafts].map(([field, draft]) => [field, {
+      value: draft.value,
+      base: draft.base,
+      unconfirmed: sending?.field === field ? sending.value : draft.unconfirmed,
+    }]) : [];
+    const text = edits.length ? JSON.stringify({ sessionId: session.sessionId, seat: session.seat, edits }) : null;
+    if (text === storedEdits) return;
+    storedEdits = text;
+    try {
+      if (text === null) storage?.removeItem(SHARED_EDITS_KEY);
+      else storage?.setItem(SHARED_EDITS_KEY, text);
+    } catch { /* storage is blocked or full: the edits are kept on this page only */ }
+  }
+
   function emit() {
+    storeEdits();
     const next = buildState(state);
     if (Object.keys(next).some(key => next[key] !== state[key])) {
       state = next;
@@ -304,6 +355,7 @@ export function createSharedClient({
         lastRead = number;
         if (status === 200) acceptSnapshot(data);
         goOnline();
+        if (drafts.size) pump(); // edits kept from before a reload wait for this read
         return true;
       }
       if (status === 401 || status === 404) expire(data?.error);
@@ -531,7 +583,10 @@ export function createSharedClient({
       expired = false;
       error = null;
       settleWaiters(false); // edits that were still waiting are not saved
-      try { storage?.removeItem(SHARED_SESSION_KEY); } catch { /* nothing was stored */ }
+      for (const key of [SHARED_SESSION_KEY, SHARED_EDITS_KEY, SHARED_VIEW_KEY]) {
+        try { storage?.removeItem(key); } catch { /* nothing was stored */ }
+      }
+      storedEdits = null;
       emit();
     },
 
@@ -595,6 +650,19 @@ export function createSharedClient({
     // True while an edit or activity change of this tab is not confirmed by the server, for
     // example while offline. Pages use it to warn before leaving.
     hasUnsavedEdits: () => drafts.size > 0 || sending !== null || commands.length > 0,
+    // What the page shows, such as the step of the app and the activity being answered. It is kept
+    // in the tab's storage for this shared project only, so that a reloaded page can return to it.
+    getView() {
+      if (!session) return null;
+      try {
+        const value = JSON.parse(storage?.getItem(SHARED_VIEW_KEY) ?? 'null');
+        return value?.sessionId === session.sessionId && value.view && typeof value.view === 'object' ? value.view : null;
+      } catch { return null; }
+    },
+    saveView(view) {
+      if (!session) return;
+      try { storage?.setItem(SHARED_VIEW_KEY, JSON.stringify({ sessionId: session.sessionId, view })); } catch { /* the step is not kept */ }
+    },
     // After a conflict: 'mine' saves this tab's edit over the latest version; 'latest' discards it.
     resolveConflict(field, choice) {
       if (!conflicts.has(field) || (choice !== 'mine' && choice !== 'latest')) return false;

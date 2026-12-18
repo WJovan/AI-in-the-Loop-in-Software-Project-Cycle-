@@ -592,6 +592,9 @@ export function createSharedClient({
       checkWaiters();
       return promise;
     },
+    // True while an edit or activity change of this tab is not confirmed by the server, for
+    // example while offline. Pages use it to warn before leaving.
+    hasUnsavedEdits: () => drafts.size > 0 || sending !== null || commands.length > 0,
     // After a conflict: 'mine' saves this tab's edit over the latest version; 'latest' discards it.
     resolveConflict(field, choice) {
       if (!conflicts.has(field) || (choice !== 'mine' && choice !== 'latest')) return false;

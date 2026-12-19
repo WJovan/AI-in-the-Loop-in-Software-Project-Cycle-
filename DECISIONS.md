@@ -321,7 +321,7 @@ this documentation revision remains pending.
 - Contributor: James
 - AI tool/model: Claude Code with Claude Opus 5.5 (`claude-opus-5-5`); the task description was prepared with Codex (model version not recorded)
 - Branch: `feat/cross-device-synchronization`
-- Related PR: not opened yet
+- Related PR: [#28](https://github.com/WJovan/AI-in-the-Loop-in-Software-Project-Cycle-/pull/28)
 - Report: `docs/CP3_CROSS_DEVICE_INTEGRATION.md`
 
 ### What we asked the AI to do
@@ -343,7 +343,7 @@ James set the approach and the requirements in the task description and approved
 - Member B joins once with an 8-character invite code that is valid for 1 hour. Each member is identified by a random token, of which the server stores only a SHA-256 hash. After 10 wrong codes from one network address, joining from that address is refused until 10 minutes after the first wrong code.
 - Each request saves one change. The assignment rules and each member's answer for each activity have their own revision number, so a change based on an outdated version is rejected with HTTP 409 instead of overwriting a newer one.
 - Only member A edits the assignment rules and activities, and each member edits only their own answers. The server identifies the member from the token, not from the request data.
-- AI decisions are cleared in the same situations as in the single-device workflow, and one decision runs at a time per project, so outdated or duplicate requests are avoided. These server functions are tested but have no HTTP route yet.
+- AI decisions are cleared in the same situations as in the single-device workflow, and one decision runs at a time per project, so outdated or duplicate requests are avoided. These server functions were tested before any HTTP route used them; the route was added with shared AI decisions (see the entry "CP3 - Cross-Device Shared Projects: AI Decisions and TXT Export").
 
 ### Rejected alternatives
 
@@ -357,8 +357,8 @@ James set the approach and the requirements in the task description and approved
 ### Gap between intention and output
 
 - A few details were chosen during implementation rather than in the approved plan: the numbers in the join limit (10 wrong codes, 10 minutes) and the 2-minute limit after which an AI decision counts as stuck. James has not reviewed them yet.
-- The server refuses requests larger than 16 KB, so assignment rules longer than about 5,400 Chinese characters cannot be saved, although the page allows 8,000 characters. This was found after the server side was built and has not been fixed.
-- Shared AI decisions cannot be requested yet, because no route exposes the server functions.
+- The server refuses requests larger than 16 KB, so assignment rules longer than about 5,400 Chinese characters cannot be saved, although the page allows 8,000 characters. This was found after the server side was built and was fixed later (see the entry "CP3 - Cross-Device Shared Projects: Request Size Limit and Test on Two Devices").
+- Shared AI decisions could not be requested at this point, because no route exposed the server functions; the route was added later.
 - All shared projects are lost when the server process stops or restarts.
 - The checks used simulated data and scripted requests on one computer, and no live AI call was made. Review of the code by another team member remains pending.
 
@@ -376,7 +376,7 @@ James set the approach and the requirements in the task description and approved
 - Contributor: James
 - AI tool/model: Claude Code with Claude Opus 5.5 (`claude-opus-5-5`)
 - Branch: `feat/cross-device-synchronization`
-- Related PR: not opened yet
+- Related PR: [#28](https://github.com/WJovan/AI-in-the-Loop-in-Software-Project-Cycle-/pull/28)
 - Report: `docs/CP3_CROSS_DEVICE_INTEGRATION.md`, section "Page reloads"
 
 ### What we asked the AI to do
@@ -406,7 +406,7 @@ James found the problem in his own test on two devices, described what he saw an
 
 ### Gap between intention and output
 
-- The changes were checked with automated tests, a mutation check and a reload check in one browser on one computer, not on two devices, a real iPad or Safari.
+- Claude Code checked the changes with automated tests, a mutation check and a reload check in one browser on one computer. James later tested them on two devices (see the entry "CP3 - Cross-Device Shared Projects: Request Size Limit and Test on Two Devices").
 - Closing the tab still loses unsaved edits, together with the membership.
 - With `npm run dev`, the page still reloads itself when the connection returns; it now keeps the step, the activity and the unsaved edits.
 - The page remembers the position of the activity being answered, not the activity itself, so removing an earlier activity moves the page to the following one.
@@ -427,7 +427,7 @@ James found the problem in his own test on two devices, described what he saw an
 - Contributor: James
 - AI tool/model: Claude Code with Claude Opus 5.5 (`claude-opus-5-5`)
 - Branch: `feat/cross-device-synchronization`
-- Related PR: not opened yet
+- Related PR: [#28](https://github.com/WJovan/AI-in-the-Loop-in-Software-Project-Cycle-/pull/28)
 - Report: `docs/CP3_CROSS_DEVICE_INTEGRATION.md`
 
 ### What we asked the AI to do
@@ -481,3 +481,46 @@ James approved the plan for this work on 2026-12-17. The plan included answering
 - server/sharedDecisions.test.js
 - src/sharedClientDecisions.test.js
 - src/sharedProjectDecisions.test.js
+
+## CP3 - Cross-Device Shared Projects: Request Size Limit and Test on Two Devices
+
+- Date: 2026-12-19
+- Contributor: James
+- AI tool/model: Claude Code with Claude Opus 5.5 (`claude-opus-5-5`)
+- Branch: `feat/cross-device-synchronization`
+- Related PR: [#28](https://github.com/WJovan/AI-in-the-Loop-in-Software-Project-Cycle-/pull/28)
+- Report: `docs/CP3_CROSS_DEVICE_INTEGRATION.md`, sections "Request size" and "Test on two devices"
+
+### What we asked the AI to do
+
+A team member (GitHub: WJovan) reviewed the pull request and asked for three things: a test of the cross-device feature on two physical devices, an answer on whether shared AI decisions and the TXT export would be finished before the final CP3 submission, and aligning the server's 16 KB request limit with the 8,000 characters that the page allows for the assignment rules. James asked Claude Code to check whether each point was valid and how to address it, without changing code. After Claude Code's answer, James tested the shared-project pages on two devices and reported that the checks Claude Code had listed all worked. He then asked Claude Code to record that test, to leave shared AI decisions as they were because they were already built, to fix the size limit in the way it found suitable without special handling for Chinese text, and to remove the statements that these points were not yet done.
+
+### What the AI produced
+
+Claude Code confirmed the three points against the code: the server refused every request over 16 KB, while assignment rules of 8,000 characters can take about 24 KB in JSON when written in Chinese. It changed `server/sessionHandler.js` so that changes (`PATCH`) may be up to 64 KB while other requests keep the 16 KB limit, added `server/sessionRequestSize.test.js` (4 tests), recorded James's test on two devices in the report, removed the statements in the report and in this file that these points were not done, and ran the checks listed in the report.
+
+### Human contribution and decisions
+
+James read the review, confirmed Claude Code's answer to it, ran the test on two devices and reported its results. He decided that shared AI decisions and the TXT export need no further change for the review, and that the size limit does not need special attention to Chinese text because the demo does not use long Chinese rules.
+
+### Accepted decisions
+
+- A change may be up to 64 KB. In JSON one character takes at most 6 bytes, so assignment rules of any 8,000 characters fit, and the store still limits the rules to 8,000 characters.
+- Creating and joining a project and asking for an AI decision keep the 16 KB limit, because they send only short data.
+- The existing test that refuses a request over 16 KB was left unchanged; it sends a request to create a project.
+
+### Rejected alternatives
+
+- One 64 KB limit for every request: only changes can be that large.
+- Limiting the rules by their size in bytes on the page: the number of characters allowed would depend on the text.
+
+### Gap between intention and output
+
+- The test on two devices is recorded as James reported it. The devices, browsers and server command used were not recorded, and it took place before shared AI decisions and the TXT export were added to this version.
+- Shared AI decisions and the TXT export have still not been tried in a real browser or on two devices, and no live AI call was made.
+
+### Evidence
+
+- docs/CP3_CROSS_DEVICE_INTEGRATION.md
+- server/sessionHandler.js
+- server/sessionRequestSize.test.js

@@ -37,7 +37,10 @@ async function readJson(req, maxBytes) {
 }
 
 // ai is the service from createAIService in server/ai.js; without it, decision requests get 503.
-export function createSessionHandler({ store, ai = null, maxBodyBytes = 16384, logger = console } = {}) {
+// maxEditBytes limits a change (PATCH). It is larger than maxBodyBytes so that any assignment rules
+// the page and server/sessions.js accept (8,000 characters) can be saved, even when every character
+// takes several bytes in JSON; the store still checks the number of characters.
+export function createSessionHandler({ store, ai = null, maxBodyBytes = 16384, maxEditBytes = 65536, logger = console } = {}) {
   // A decision runs after its request has been answered, so it continues when the member who asked
   // closes the page, and both members see the result by polling. The store aborts job.signal when
   // the activity's inputs change or the project is removed, and ignores any result after that.
@@ -81,7 +84,7 @@ export function createSessionHandler({ store, ai = null, maxBodyBytes = 16384, l
           }
           return send(res, 200, snapshot);
         }
-        const body = await readJson(req, maxBodyBytes);
+        const body = await readJson(req, maxEditBytes);
         return send(res, 200, store.apply(parts[2], token, body.op));
       }
       // POST /api/sessions/:id/decisions/:activityId asks for one activity's AI decision; either

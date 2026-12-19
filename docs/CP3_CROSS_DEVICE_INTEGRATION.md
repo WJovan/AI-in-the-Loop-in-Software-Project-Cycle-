@@ -14,7 +14,7 @@
 
 **Branch:** `feat/cross-device-synchronization`
 
-**Status:** In progress (server side, client synchronization, shared-project pages, and shared AI decisions with the TXT export done; not yet used on two separate devices or with a live AI provider)
+**Status:** In progress (server side, client synchronization, shared-project pages, and shared AI decisions with the TXT export done; the shared-project pages tested by James on two devices; shared AI decisions not yet tried in a real browser or with a live AI provider)
 
 ## 1. Objective
 
@@ -39,7 +39,7 @@ So far the work adds or changes these files:
 | File | Purpose |
 |---|---|
 | `server/sessions.js` (new) | Keeps shared projects on the server and enforces the behavior described in Section 4. |
-| `server/sessionHandler.js` (new) | HTTP routes under `/api/sessions`, including the one that asks for an AI decision. Like the existing AI endpoint in `server/ai.js`, they refuse requests that a browser sends from another website (same-origin check) and accept changes only as JSON. |
+| `server/sessionHandler.js` (new) | HTTP routes under `/api/sessions`, including the one that asks for an AI decision. Like the existing AI endpoint in `server/ai.js`, they refuse requests that a browser sends from another website (same-origin check) and accept changes only as JSON. They also limit the size of each request (see "Request size" in Section 4). |
 | `server/ai.js` (changed) | The provider calls, retries and output checks behind the AI endpoints moved into a function, `createAIService`, that shared projects also use. The endpoints `/api/decisions` and `/api/recommendations` behave as before, and their existing tests pass unchanged. |
 | `vite.config.js` (changed) | Adds these routes to `npm run dev` and `npm run preview` and gives them the same AI provider settings as the existing AI endpoints, whose setup is unchanged. |
 | `src/sharedClient.js` (new) | Keeps one browser tab in sync with a shared project: it reads changes, saves this member's edits and reports a sync status. It keeps unsaved edits, the step being shown and the activity being answered in the tab's storage, so that reloading the page loses none of them (see "Page reloads" in Section 4). It also asks for AI decisions and gets the latest project for the TXT export. It does not depend on React. |
@@ -58,8 +58,9 @@ So far the work adds or changes these files:
 | `server/sharedDecisions.test.js` (new) | 8 tests of the decision route with the real store, counted as 27 because two of them have 19 sub-cases in all. |
 | `src/sharedClientDecisions.test.js` (new) | 4 tests in which clients ask for AI decisions and prepare the export against the real server routes, counted as 8 because one of them has 4 sub-cases. |
 | `src/sharedProjectDecisions.test.js` (new) | 2 tests in which copies of the app act as the two members on the Agreement page. |
+| `server/sessionRequestSize.test.js` (new) | 4 tests of the request size limits over HTTP. |
 | `PROMPT_CARD.md`, `docs/AI_SYSTEM_PROMPT.md` (changed) | Describe how shared projects request, store and cancel AI decisions. The prompt and the output format are unchanged. |
-| `DECISIONS.md` (changed) | Adds entries that record the design decisions and the AI assistance: one for the design and the server side, one for page reloads, and one for shared AI decisions and the TXT export. |
+| `DECISIONS.md` (changed) | Adds entries that record the design decisions and the AI assistance: one for the design and the server side, one for page reloads, one for shared AI decisions and the TXT export, and one for the request size limit and James's test on two devices. |
 | `docs/CP3_CROSS_DEVICE_INTEGRATION.md` (new) | This report. |
 
 No other existing file was changed, and no existing test was modified. Section 5 describes what the tests cover.
@@ -78,7 +79,7 @@ A *token* is a random secret that identifies one member. Every request after cre
 
 ## 4. Design Decisions
 
-The task description (see Section 8) set the general approach: a REST API served by Vite middleware (request handlers that run inside the `npm run dev` and `npm run preview` servers, like the existing AI endpoint), polling, and storage in server memory. Claude Code then drafted a written plan with the details below, and James approved it on 2026-12-17, before any code was written; the plan is not stored in this repository. A few details were not part of that plan and were chosen during implementation: the numbers in the join limit (10 wrong codes, 10 minutes), the 2-minute limit after which an AI decision counts as stuck, and the details that "AI decision requests", "TXT export", "Client synchronization" and "Shared-project pages" each list as added during implementation. James has not reviewed these yet. The handling of page reloads described in "Page reloads" was added after James tested the pages on two devices.
+The task description (see Section 8) set the general approach: a REST API served by Vite middleware (request handlers that run inside the `npm run dev` and `npm run preview` servers, like the existing AI endpoint), polling, and storage in server memory. Claude Code then drafted a written plan with the details below, and James approved it on 2026-12-17, before any code was written; the plan is not stored in this repository. A few details were not part of that plan and were chosen during implementation: the numbers in the join limit (10 wrong codes, 10 minutes), the 2-minute limit after which an AI decision counts as stuck, and the details that "AI decision requests", "TXT export", "Client synchronization" and "Shared-project pages" each list as added during implementation. James has not reviewed these yet. The handling of page reloads described in "Page reloads" was added after James tested the pages on two devices, and the limit described in "Request size" was changed after a team member reviewed the pull request for this work.
 
 ### Getting updates
 
@@ -103,6 +104,14 @@ Not chosen: user accounts and passwords, which are out of scope for this course 
 Each request saves one change, never the whole project, so changes to different items never overwrite each other. Besides the project's revision, the assignment rules and each member's answer for each activity have their own revision number. A change based on an outdated version of the same item, for example one sent from a second tab of the same member, is rejected with HTTP 409, and the response contains the latest value. Adding and removing activities have no revision check.
 
 Not chosen: sending the whole project from each device. The last upload would erase the other member's answers.
+
+### Request size
+
+The server reads at most 64 KB (65,536 bytes) of a change (`PATCH`) and at most 16 KB (16,384 bytes) of any other request, and refuses larger requests with HTTP 413 before reading the rest. The page and `server/sessions.js` allow assignment rules of up to 8,000 characters, and the server still checks that number. In the JSON of a request, one character takes up to 6 bytes (a control character written as `\u0001`, for example), so 64 KB fits rules of any 8,000 characters. Creating and joining a project and asking for an AI decision send only short data and keep the 16 KB limit.
+
+The server first refused every request over 16 KB. Assignment rules of 8,000 characters therefore fitted only when most characters took one or two bytes, and longer Chinese text, for example, could not be saved although the page allowed it. A team member (GitHub: WJovan) pointed this out when reviewing the pull request, and James asked for the limits to be aligned.
+
+Not chosen: one 64 KB limit for every request, because only changes can be that large; and limiting the rules by their size in bytes on the page, which would make the number of characters allowed depend on the text.
 
 ### Permissions
 
@@ -214,7 +223,7 @@ James has not yet reviewed these changes, including the wording of the new messa
 
 ## 5. Verification
 
-The review by a separate AI agent and the browser check took place on 2026-12-17. All other checks ran on 2026-12-18 on Windows 11 with Node 24.13.0 and npm 11.6.3. Automated tests use simulated data and never call an AI provider.
+The review by a separate AI agent and the browser check took place on 2026-12-17. The checks of the request size and the test run of page reloads together with shared AI decisions took place on 2026-12-19, and James reported his test on two devices on the same day. All other checks ran on 2026-12-18. The checks by Claude Code used Windows 11 with Node 24.13.0 and npm 11.6.3. Automated tests use simulated data and never call an AI provider.
 
 | Verification | Code tested | Result |
 |---|---|---|
@@ -224,7 +233,7 @@ The review by a separate AI agent and the browser check took place on 2026-12-17
 | Production build (`npm run build`) | Same | Passed; the process ended by itself, so loading the configuration left no timer running |
 | Server smoke test | Same | Passed on both `npm run dev` and `npm run preview` |
 | Mutation check, server | Same | All 8 deliberate faults were detected |
-| Review by a separate AI agent | An earlier version of the client code, its tests and this report | Found problems that were then fixed, except the server's size limit; see Sections 6 and 8 |
+| Review by a separate AI agent | An earlier version of the client code, its tests and this report | Found problems that were then fixed; the server's size limit was fixed later (see "Request size" in Section 4 and Section 8) |
 | Automated tests (`npm test`) | Client synchronization | 198/198 passed; 22 come from the two client test files |
 | Production build (`npm run build`) | Same | Passed |
 | Mutation check, client | Same | All 31 deliberate faults were detected in the final run (see below) |
@@ -240,6 +249,11 @@ The review by a separate AI agent and the browser check took place on 2026-12-17
 | Production build (`npm run build`) | Same | Passed |
 | Server smoke test, AI decisions | Same, without an API key | Passed on both `npm run dev` and `npm run preview` |
 | Mutation check, AI decisions | Same | All 27 deliberate faults were detected in the final run (see below) |
+| Test on two devices | The shared-project pages with the changes for page reloads, before shared AI decisions and the TXT export were added | All six checks passed, as reported by James (see below) |
+| Automated tests (`npm test`) | Page reloads and shared AI decisions together | 273/273 passed |
+| Automated tests (`npm test`) | Request size (see "Request size" in Section 4) | 277/277 passed in each of 3 runs; 4 come from `server/sessionRequestSize.test.js` |
+| Production build (`npm run build`) | Same | Passed |
+| Mutation check, request size | Same | All 3 deliberate faults were detected |
 
 ### Server tests
 
@@ -310,6 +324,10 @@ The four test files for shared AI decisions and the TXT export never call an AI 
 
 Each test and subtest in these four files has a time limit (20 seconds for the page tests, 10 seconds for the others), so a fault that makes a request wait forever fails the test run instead of stopping it; see "Mutation check" below. The page tests for shared decisions also passed in 3 consecutive runs on their own, without React warnings.
 
+### Request size tests
+
+`server/sessionRequestSize.test.js` starts the real store and HTTP routes on a local port, as the server tests do. It checks that member A can save assignment rules of exactly 8,000 characters made of English letters, Chinese characters, quotation marks or control characters, the last being the longest in JSON, and read them back; that rules of 8,001 characters are still refused by the store; that a change over 64 KB and a request to create a project over 16 KB are refused with 413; and that the limit for changes can be set when the routes are created. The existing server tests, including the one that refuses a request over 16 KB, passed without modification.
+
 ### Browser check
 
 This check took place on 2026-12-17, before shared AI decisions and the TXT export were added. The pages were used with `npm run dev` in a browser based on Chromium 156, in up to three tabs on one computer. Each tab keeps its own `sessionStorage`, so two tabs can act as the two members. The following worked as designed:
@@ -325,7 +343,7 @@ One problem was found. In a tab 536 pixels wide, the conflict notice and the syn
 
 At a phone size (375 pixels wide, emulated in the same browser), the panel and the invite code fit the screen, but the top bar wraps "Leave shared project" onto three lines.
 
-Not checked in this browser check: a lost connection (checked later; see "Reload check"), a project lost by the server, invite expiry, and clicking "Copy code", which would have replaced the contents of the computer's clipboard. Other browsers, real phones and two separate devices were not used.
+Not checked in this browser check: a lost connection (checked later; see "Reload check"), a project lost by the server, invite expiry, and clicking "Copy code", which would have replaced the contents of the computer's clipboard. Other browsers, real phones and two separate devices were not used in this check (see "Test on two devices").
 
 ### Reload check
 
@@ -342,7 +360,20 @@ With the changes and the development server:
 
 The production build has no development client, so the page does not reload by itself. B answered two activities after the relay was stopped and then reloaded the page, and the browser showed its own error page because the page could not be loaded. After the relay was started again and the page was opened again in the same tab, it showed the same activity with B's answers, the status became "Synced", and A's Compare page showed the answers.
 
-Not checked: these changes on a real iPad or any second device, in Safari or other browsers, and a reload in which the page loads but the server cannot be reached; the page reload tests cover the last case.
+Not checked in this reload check: a second device and other browsers, which James's test covered later (see "Test on two devices"), and a reload in which the page loads but the server cannot be reached, which the page reload tests cover.
+
+### Test on two devices
+
+After the changes in "Page reloads" and before shared AI decisions and the TXT export were added, James used a shared project on two devices over a local network, one as member A and one as member B. On 2026-12-19 he reported that each of the following worked as described in Section 4:
+
+- member A created a shared project and member B joined it with the invite code;
+- each member answered on their own device, and each saw the other's answers;
+- when both members changed the same item at the same time, a conflict appeared;
+- member B answered while the device was offline, and the answers were kept and saved after the connection returned;
+- member B could not change the assignment rules or the activities;
+- the page showed that the project was no longer available once it had expired.
+
+The devices, browsers and server command used in this test were not recorded in this report. Shared AI decisions and the TXT export were not part of it.
 
 ### Server smoke test
 
@@ -403,13 +434,13 @@ AI decisions and the TXT export (`server/ai.js`, `server/sessions.js`, `server/s
 
 The first run set a 10-second limit for every test on the command line. All 27 faults were detected, but three of them (not passing the cancellation on, no time limit for the request, and answering only after the decision finished) only because tests reached that limit. Under `npm test`, which sets no limit, those tests would have waited forever instead of failing, so each test in the four new files got a limit of its own. Without the command-line limit, the fault that makes the server answer only after the decision finished still kept the run from ending: when a test with subtests reached its limit, its function went on and started its next subtest, which had no limit and waited forever. Each subtest now has its own limit as well. In the final run, without any limit on the command line, the tests failed in all 27 cases. The slowest case took 80 seconds, because a fault that makes requests wait forever is detected only when the tests reach their limits.
 
+Request size (`server/sessionHandler.js`), checked with `server/sessionRequestSize.test.js`. The 3 faults were: the earlier 16 KB limit for changes; reading changes with the limit for other requests; and 64 KB for every request. The tests failed in all 3 cases.
+
 ## 6. Limitations
 
 ### Not yet tested or reviewed
 
-- Two separate devices, real phones, other browsers, and access over a local network. The pages were used only in tabs of one browser on one computer (see "Browser check" in Section 5).
-- A lost connection, or a project lost by the server, in a real browser. The page and client tests simulate both in Node.
-- Shared AI decisions and the TXT export in a real browser. They were tested only in the simulated browser page and with scripted requests.
+- Shared AI decisions and the TXT export in a real browser or on two devices. They were added after James's test on two devices and were tested only in the simulated browser page and with scripted requests.
 - The 15-second request limit.
 - Calls to a live AI provider. None were made.
 - Use by people outside the team.
@@ -418,7 +449,6 @@ The first run set a 10-second limit for every test on the command line. All 27 f
 ### Design limitations
 
 - Shared projects exist only in the memory of one Node process. Stopping `npm run dev` or `npm run preview` deletes every shared project. `npm run dev` also restarts itself, which deletes them too, whenever `vite.config.js`, a file it loads (`server/ai.js`, `server/sessions.js`, `server/sessionHandler.js` or `src/logic.js`) or an `.env` file changes.
-- Assignment rules longer than about 5,400 Chinese characters cannot be saved, although the page allows 8,000 characters: the server refuses requests larger than 16 KB (16,384 bytes), and each Chinese character takes 3 bytes. The client keeps such text on screen and shows the server's message.
 - Unsaved edits are kept in the tab's `sessionStorage`, so they survive a reload of the page but not closing the tab, which also loses the membership (see below).
 - With `npm run dev`, a page that lost its connection to the server still reloads itself once the connection returns; it now keeps the step, the activity and the unsaved edits. `npm run preview` does not reload the page.
 - The Preferences page remembers the position of the activity being answered, not the activity itself. If an activity before it is removed, for example on another device, the page shows the following activity instead, also after a reload.
@@ -433,11 +463,13 @@ The first run set a 10-second limit for every test on the command line. All 27 f
 
 ## 7. Conclusion
 
-In the checks described in Section 5, the server side and the client synchronization code behaved as designed. Two simulated members could create and join a shared project, save their own answers without overwriting each other and read the same project state, and AI decisions were cleared in the same situations as in the single-device workflow. The client kept unsaved edits through network failures, conflicting changes, refused edits and late replies. A review by a separate AI agent found that an earlier version of the client could overwrite a change made in another tab without reporting a conflict; this and the other problems it found were fixed and are covered by tests, except the server's size limit described in Section 6. In the page tests, two copies of the app acting as separate devices could start and join a shared project, answer at the same time and see both answers and the same comparison without reloading, while the project saved on each device stayed unchanged. Two tabs of a real browser acting as the two members could do the same; that check found a conflict notice outside the visible part of a scrolled page, which was fixed. With shared AI decisions, tested with a simulated AI model, two members asking for the same decision at the same moment caused one model call, and both pages showed the same result. A decision whose inputs changed was cancelled and never saved, a failed decision appeared on both pages and either member could ask again, and both members exported identical TXT files written from the server's latest version. On real `npm run dev` and `npm run preview` servers without an API key, the decision route accepted requests and stored the configuration error for both members. The automated suite passed 203/203 tests in each of three runs after a test-setup problem that had made one earlier run fail was fixed (see "Page tests" in Section 5), and 263/263 in each of three runs after shared AI decisions and the TXT export were added. The production build succeeded, and in the final runs the mutation checks detected every deliberate fault.
+In the checks described in Section 5, the server side and the client synchronization code behaved as designed. Two simulated members could create and join a shared project, save their own answers without overwriting each other and read the same project state, and AI decisions were cleared in the same situations as in the single-device workflow. The client kept unsaved edits through network failures, conflicting changes, refused edits and late replies. A review by a separate AI agent found that an earlier version of the client could overwrite a change made in another tab without reporting a conflict; this and the other problems it found were fixed and are covered by tests, and the server's size limit that it also found was fixed later (see "Request size" in Section 4). In the page tests, two copies of the app acting as separate devices could start and join a shared project, answer at the same time and see both answers and the same comparison without reloading, while the project saved on each device stayed unchanged. Two tabs of a real browser acting as the two members could do the same; that check found a conflict notice outside the visible part of a scrolled page, which was fixed. With shared AI decisions, tested with a simulated AI model, two members asking for the same decision at the same moment caused one model call, and both pages showed the same result. A decision whose inputs changed was cancelled and never saved, a failed decision appeared on both pages and either member could ask again, and both members exported identical TXT files written from the server's latest version. On real `npm run dev` and `npm run preview` servers without an API key, the decision route accepted requests and stored the configuration error for both members. The automated suite passed 203/203 tests in each of three runs after a test-setup problem that had made one earlier run fail was fixed (see "Page tests" in Section 5), and 263/263 in each of three runs after shared AI decisions and the TXT export were added. The production build succeeded, and in the final runs the mutation checks detected every deliberate fault.
 
-James then tested the pages on two devices, with an iPad mini as member B, using a version of the app that also contained unfinished work on shared AI decisions. After B's connection was lost and restored, B's page reloaded, returned to Project setup and lost the answers given offline, and nothing explained why AI decisions could not be requested. A reloaded page now keeps the member's unsaved edits, step and activity, and the Compare page says how many answers are missing before "View AI decisions" becomes available; in the version this report describes, that button leads to the notice that AI decisions cannot be requested in a shared project yet. With these changes the suite passed 213/213 tests in each of three runs, the build succeeded, the mutation check detected all 25 deliberate faults, and the reload check in one browser behaved as designed.
+James then tested the pages on two devices, with an iPad mini as member B, using a version of the app that also contained unfinished work on shared AI decisions. After B's connection was lost and restored, B's page reloaded, returned to Project setup and lost the answers given offline, and nothing explained why AI decisions could not be requested. A reloaded page now keeps the member's unsaved edits, step and activity, and the Compare page says how many answers are missing before "View AI decisions" becomes available. With these changes the suite passed 213/213 tests in each of three runs, the build succeeded, the mutation check detected all 25 deliberate faults, and the reload check in one browser behaved as designed. James then repeated his test on two devices with these changes and reported that creating and joining a project, answering on each device, conflicts, answers given offline, member B's permissions and the expired-project page all worked.
 
-Apart from James's test on two devices, these results come from automated tests, a simulated browser page, scripted requests and tabs of one browser, all on one computer. The changes for page reloads have not been tested on two devices or on a phone or tablet, AI decisions and the TXT export are not available in shared projects, and no live AI call was made.
+After a team member's review, the server accepts changes of up to 64 KB, so assignment rules of the full 8,000 characters can always be saved. With all of these changes, the suite passed 277/277 tests in each of three runs, the build succeeded, and the mutation check of the size limits detected all 3 deliberate faults.
+
+Apart from James's tests on two devices, these results come from automated tests, a simulated browser page, scripted requests and tabs of one browser, all on one computer. Shared AI decisions and the TXT export have not been tried in a real browser or on two devices, and no live AI call was made.
 
 ## 8. AI Assistance
 
@@ -445,5 +477,5 @@ Apart from James's test on two devices, these results come from automated tests,
 |---|---|
 | Tool and model | Claude Code with Claude Opus 5.5 (`claude-opus-5-5`). |
 | Starting material | A written task description prepared with the AI coding assistant Codex (model version not recorded). It is not stored in this repository; the next row summarizes it. Claude Code also read this repository's `README.md`, `CLAUDE.md`, `DECISIONS.md` and source code. |
-| What was asked | Plan and build cross-device collaboration for AI-led projects: two members on different devices each enter their own preferences, and both get the same comparison, AI decisions and TXT export. The description set the approach (Vite middleware with a REST API, polling, and storage in server memory) and these requirements: keep single-device and older projects working; stop concurrent changes from overwriting each other; avoid outdated or duplicate AI requests; keep the existing AI decision format and checks; leave environment settings and API keys as they are; keep the changes modular and backward compatible; add regression tests, and change existing tests only with James's permission; follow the project's documentation and AI disclosure rules. The server side, the client synchronization, the shared-project pages, and shared AI decisions with the TXT export have been built. After testing the pages on two devices, James also asked Claude Code why member B's page lost its answers after the connection returned and why AI decisions could not be requested, and then to fix these problems before adding shared AI decisions (see "Page reloads" in Section 4). |
+| What was asked | Plan and build cross-device collaboration for AI-led projects: two members on different devices each enter their own preferences, and both get the same comparison, AI decisions and TXT export. The description set the approach (Vite middleware with a REST API, polling, and storage in server memory) and these requirements: keep single-device and older projects working; stop concurrent changes from overwriting each other; avoid outdated or duplicate AI requests; keep the existing AI decision format and checks; leave environment settings and API keys as they are; keep the changes modular and backward compatible; add regression tests, and change existing tests only with James's permission; follow the project's documentation and AI disclosure rules. The server side, the client synchronization, the shared-project pages, and shared AI decisions with the TXT export have been built. After testing the pages on two devices, James also asked Claude Code why member B's page lost its answers after the connection returned and why AI decisions could not be requested, and then to fix these problems before adding shared AI decisions (see "Page reloads" in Section 4). After a team member reviewed the pull request, James asked Claude Code to align the request size limit with the 8,000 characters allowed for the rules and to record his test on two devices. |
 | What it produced | The design in Section 4, the code and test files listed in Section 2, this report and the entries in `DECISIONS.md`. It also ran the checks in Section 5. |

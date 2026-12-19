@@ -127,7 +127,7 @@ In a shared project, either member sends `POST /api/sessions/:id/decisions/:acti
 
 The server first checks that the assignment rules are not empty and that both members have chosen a policy for the activity. It then builds the decision input from its own copy of the shared project: the assignment rules, the activity's title and description, and both members' policy choices and reasons. This is the same provider payload as above, without project names, member names, activity IDs, or tokens, and it passes the same input checks before any provider call.
 
-The assignment rules reach the shared project before any decision is requested, through shared-project requests limited to 16,384 bytes. Rules longer than about 5,400 Chinese characters therefore cannot be saved in a shared project, although the page allows 8,000 characters.
+The assignment rules reach the shared project before any decision is requested, through a change request that may be up to 65,536 bytes, so rules of the full 8,000 characters that the page allows can be saved in a shared project. The decision request itself is limited to 16,384 bytes, as it carries only an empty JSON object.
 
 ### Legacy input contract
 

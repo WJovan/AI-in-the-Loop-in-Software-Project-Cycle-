@@ -3,8 +3,9 @@ import { AI_REQUEST_TIMEOUT_MS, CATEGORIES, permitsAI } from './logic.js';
 
 // requestDecision, pendingId and errors are passed only for a shared project (see src/App.jsx). The
 // server then prepares each decision and keeps, for both members, the results, the activity being
-// decided (pendingId) and the latest failed decision of each activity (errors).
-export default function DecisionBoard({ project, rows, setProject, download, editRules, requestDecision, pendingId, errors }) {
+// decided (pendingId) and the latest failed decision of each activity (errors). rulesNote replaces
+// the note about missing assignment rules, since only member A can enter them.
+export default function DecisionBoard({ project, rows, setProject, download, editRules, requestDecision, pendingId, errors, rulesNote }) {
   const [pending, setPending] = useState('');
   const [error, setError] = useState('');
   const shared = typeof requestDecision === 'function';
@@ -44,7 +45,9 @@ export default function DecisionBoard({ project, rows, setProject, download, edi
       ? <p>The model receives the assignment rules, the selected activity and both perspectives. Each result is saved in the shared project, so both members see the same decisions.</p>
       : <p>The model receives the assignment rules, the selected activity and both perspectives. Each result is saved automatically.</p>}
     <button className="outline-btn" onClick={editRules}>Review assignment rules</button>
-    {!project.rules?.trim() && <p>Enter the assignment rules in Project setup to request a decision.</p>}
+    {!project.rules?.trim() && (rulesNote
+      ? <div className="shared-notices rules-note"><div className="shared-notice"><span>{rulesNote}</span></div></div>
+      : <p>Enter the assignment rules in Project setup to request a decision.</p>)}
     {error && <p role="alert">{error}</p>}
     <div className="agreements">{rows.map(row => {
       const result = row.final;

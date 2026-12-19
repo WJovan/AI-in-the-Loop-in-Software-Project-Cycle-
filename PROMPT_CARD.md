@@ -262,6 +262,8 @@ A plausible but semantically incorrect category may pass all runtime checks. U10
 | Live reliability: 14/15 Generate requests succeeded; three of four disrupted requests recovered automatically | Observed recovery during the recorded Gemini evaluation | A controlled before-and-after comparison or general provider reliability |
 | Automated regression tests after shared-project decisions were added (2026-12-18): 263/263 passed in each of three runs | The suite passed, including shared-project decisions with simulated provider responses: one provider call for simultaneous requests, cancellation when inputs change, the same result or error for both members, and the export checks | Live model behavior or provider availability in shared projects |
 | Shared-project decision route on `npm run dev` and `npm run preview` without an API key (2026-12-18) | Requests were accepted with HTTP 202, and the configuration error was stored for both members | Any provider call; none was made |
+| Automated regression tests after the remaining cross-device changes (2026-12-19): 279/279 passed in each of three runs | The suite passed with the page-reload changes, the request size limit and the note about missing assignment rules added | Live model behavior |
+| Manual test of shared-project decisions on two devices with Gemini `gemini-3.5-flash-lite` (2026-12-19), reported by James | Both members saw the same decisions, a changed answer removed its decision on both devices, and both exported identical TXT files | The quality of the decisions; the raw responses were not recorded |
 
 The known-case evaluation overlaps with examples included in the final runtime prompt.
 
@@ -282,7 +284,7 @@ The live reliability measurements were collected before the final timeout harden
 - Restricted network retries reduce duplicate request risk but do not guarantee exactly-once provider execution. HTTP retries may repeat provider processing, and cancellation cannot undo completed provider work.
 - The application supports exactly two members, in a browser-local project on one device or in a shared project on two devices, without independent accounts or independently recorded consent.
 - Shared projects, including their AI decisions and decision errors, exist only in the memory of the server process and are lost when it stops or restarts.
-- Shared-project decisions were checked only with simulated provider responses and with a smoke test without an API key. They have not been tried in a real browser, on two devices, or with a live provider.
+- Shared-project decisions were checked with simulated provider responses, a smoke test without an API key, and one manual test of shared decisions on two devices (Chrome on Windows 11 and Chrome on an iPad) with Gemini `gemini-3.5-flash-lite`, which James reported as passing. The raw responses from that test were not recorded, and other providers were not tried with shared projects.
 - Free-text inputs are sent to the configured provider and may contain identifying information. Automatic redaction is not implemented.
 - In the legacy workflow, a valid category does not guarantee that detailed agreement restrictions are preserved. The CP2 legacy evaluation recorded a remaining semantic failure in T09.
 

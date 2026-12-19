@@ -356,11 +356,11 @@ James set the approach and the requirements in the task description and approved
 
 ### Gap between intention and output
 
-- A few details were chosen during implementation rather than in the approved plan: the numbers in the join limit (10 wrong codes, 10 minutes) and the 2-minute limit after which an AI decision counts as stuck. James has not reviewed them yet.
+- A few details were chosen during implementation rather than in the approved plan: the numbers in the join limit (10 wrong codes, 10 minutes) and the 2-minute limit after which an AI decision counts as stuck. James reviewed them on 2026-12-19.
 - The server refuses requests larger than 16 KB, so assignment rules longer than about 5,400 Chinese characters cannot be saved, although the page allows 8,000 characters. This was found after the server side was built and was fixed later (see the entry "CP3 - Cross-Device Shared Projects: Request Size Limit and Test on Two Devices").
 - Shared AI decisions could not be requested at this point, because no route exposed the server functions; the route was added later.
 - All shared projects are lost when the server process stops or restarts.
-- The checks used simulated data and scripted requests on one computer, and no live AI call was made. Review of the code by another team member remains pending.
+- The checks used simulated data and scripted requests on one computer, and no live AI call was made at this point. A team member (GitHub: WJovan) later reviewed the pull request and requested changes, which the later entries address; approval of the pull request is pending.
 
 ### Evidence
 
@@ -389,7 +389,7 @@ Claude Code reproduced the problem on one computer, with a relay program standin
 
 ### Human contribution and decisions
 
-James found the problem in his own test on two devices, described what he saw and asked for the fix after Claude Code explained the causes. He decided that the fix is committed before the work on shared AI decisions. He has not yet reviewed the changes.
+James found the problem in his own test on two devices, described what he saw and asked for the fix after Claude Code explained the causes. He decided that the fix is committed before the work on shared AI decisions, and he reviewed the changes before they were committed.
 
 ### Accepted decisions
 
@@ -410,7 +410,7 @@ James found the problem in his own test on two devices, described what he saw an
 - Closing the tab still loses unsaved edits, together with the membership.
 - With `npm run dev`, the page still reloads itself when the connection returns; it now keeps the step, the activity and the unsaved edits.
 - The page remembers the position of the activity being answered, not the activity itself, so removing an earlier activity moves the page to the following one.
-- The wording of the new messages was chosen by Claude Code, and James has not reviewed it yet.
+- The wording of the new messages was chosen by Claude Code and reviewed by James.
 
 ### Evidence
 
@@ -440,7 +440,7 @@ Claude Code moved the provider calls, retries and output checks in `server/ai.js
 
 ### Human contribution and decisions
 
-James approved the plan for this work on 2026-12-17. The plan included answering a decision request at once and preparing the decision in the background, letting both members' requests for the same decision share one model call, discarding results for changed inputs, and the checks before the export. On 2026-12-18 he asked Claude Code to carry it out. He has not yet reviewed the resulting code or the details listed under "Gap between intention and output".
+James approved the plan for this work on 2026-12-17. The plan included answering a decision request at once and preparing the decision in the background, letting both members' requests for the same decision share one model call, discarding results for changed inputs, and the checks before the export. On 2026-12-18 he asked Claude Code to carry it out, and on 2026-12-19 he reviewed the details listed under "Gap between intention and output".
 
 ### Accepted decisions
 
@@ -458,12 +458,12 @@ James approved the plan for this work on 2026-12-17. The plan included answering
 
 ### Gap between intention and output
 
-- Some details were chosen during implementation rather than in the approved plan, and James has not reviewed them yet. A request for an activity that already has a decision starts nothing. Without an API key, the request is accepted and the "not configured" message appears on both members' pages as that activity's error; the plan expected an HTTP 503 reply. The page saves pending edits before asking for a decision. The server log marks every cancelled decision with the reason `project_changed`. A refused export shows its reason only briefly. A failed decision's error is hidden as soon as a member asks for that decision again.
-- Moving the provider code into `createAIService` changed `server/ai.js`, a file maintained by another team member. Its existing tests in `server/ai.test.js` passed without modification, but that team member has not reviewed the change.
+- Some details were chosen during implementation rather than in the approved plan; James reviewed them on 2026-12-19. A request for an activity that already has a decision starts nothing. Without an API key, the request is accepted and the "not configured" message appears on both members' pages as that activity's error; the plan expected an HTTP 503 reply. The page saves pending edits before asking for a decision. The server log marks every cancelled decision with the reason `project_changed`. A refused export shows its reason only briefly. A failed decision's error is hidden as soon as a member asks for that decision again.
+- Moving the provider code into `createAIService` changed `server/ai.js`, a file maintained mainly by a team member (GitHub: WJovan). Its existing tests in `server/ai.test.js` passed without modification. This change was not yet part of the pull request when WJovan reviewed it.
 - Claude Code removed the check that hides a failed decision's error during a new request, without giving a reason. It noticed this before the checks were finished, restored the check and added a page test for it.
 - The mutation check, in which faults are added on purpose to confirm that the tests notice them, found that some faults made `npm test` wait forever instead of failing. Each test and subtest in the four new test files now has a time limit of at most 20 seconds, and the final mutation check detected all 27 faults without any other limit.
 - The entry on the server side noted that shared AI decisions could not be requested yet; this change adds that route.
-- The checks used simulated AI responses, scripted requests without an API key and a simulated browser page, all on one computer. No live AI call was made, and shared decisions have not been tried in a real browser or on two devices. Review of the code by another team member remains pending.
+- The checks by Claude Code used simulated AI responses, scripted requests without an API key and a simulated browser page, all on one computer, without a live AI call. James later tested shared decisions on two devices with Gemini (see the entry "CP3 - Cross-Device Shared Projects: Request Size Limit and Test on Two Devices").
 
 ### Evidence
 
@@ -493,15 +493,15 @@ James approved the plan for this work on 2026-12-17. The plan included answering
 
 ### What we asked the AI to do
 
-A team member (GitHub: WJovan) reviewed the pull request and asked for three things: a test of the cross-device feature on two physical devices, an answer on whether shared AI decisions and the TXT export would be finished before the final CP3 submission, and aligning the server's 16 KB request limit with the 8,000 characters that the page allows for the assignment rules. James asked Claude Code to check whether each point was valid and how to address it, without changing code. After Claude Code's answer, James tested the shared-project pages on two devices and reported that the checks Claude Code had listed all worked. He then asked Claude Code to record that test, to leave shared AI decisions as they were because they were already built, to fix the size limit in the way it found suitable without special handling for Chinese text, and to remove the statements that these points were not yet done.
+A team member (GitHub: WJovan) reviewed the pull request and asked for three things: a test of the cross-device feature on two physical devices, an answer on whether shared AI decisions and the TXT export would be finished before the final CP3 submission, and aligning the server's 16 KB request limit with the 8,000 characters that the page allows for the assignment rules. James asked Claude Code to check whether each point was valid and how to address it, without changing code. After Claude Code's answer, James tested the shared-project pages on two devices and reported that the checks Claude Code had listed all worked. He then asked Claude Code to record that test, to leave shared AI decisions and the TXT export as they were, since they were already built although not yet part of the version he had tested, to fix the size limit in the way it found suitable without special handling for Chinese text, and to update the statements in the report and in this file that said these points were not done.
 
 ### What the AI produced
 
-Claude Code confirmed the three points against the code: the server refused every request over 16 KB, while assignment rules of 8,000 characters can take about 24 KB in JSON when written in Chinese. It changed `server/sessionHandler.js` so that changes (`PATCH`) may be up to 64 KB while other requests keep the 16 KB limit, added `server/sessionRequestSize.test.js` (4 tests), recorded James's test on two devices in the report, removed the statements in the report and in this file that these points were not done, and ran the checks listed in the report.
+Claude Code confirmed the size-limit point against the code: the server refused every request over 16 KB, while assignment rules of 8,000 characters can take about 24 KB in JSON when written in Chinese. It changed `server/sessionHandler.js` so that changes (`PATCH`) may be up to 64 KB while other requests keep the 16 KB limit, added `server/sessionRequestSize.test.js` (4 tests), recorded James's test on two devices in the report, updated the statements in the report and in this file that said these points were not done, and ran the checks listed in the report.
 
 ### Human contribution and decisions
 
-James read the review, confirmed Claude Code's answer to it, ran the test on two devices and reported its results. He decided that shared AI decisions and the TXT export need no further change for the review, and that the size limit does not need special attention to Chinese text because the demo does not use long Chinese rules.
+James read the review, confirmed Claude Code's answer to it, ran the test on two devices and reported its results. He later repeated the test with the complete version, including shared AI decisions with Gemini (`gemini-3.5-flash-lite`), the TXT export, the note about missing assignment rules (see the entry "CP3 - Cross-Device Shared Projects: Note About Missing Assignment Rules") and the single-device workflow, and reported that every check passed. He also reviewed the implementation details listed in the earlier entries. Both tests used Chrome on Windows 11 and Chrome on an iPad, with `npm run dev`. He decided that shared AI decisions and the TXT export need no further change for the review, and that the size limit does not need special attention to Chinese text because the demo does not use long Chinese rules.
 
 ### Accepted decisions
 
@@ -516,11 +516,54 @@ James read the review, confirmed Claude Code's answer to it, ran the test on two
 
 ### Gap between intention and output
 
-- The test on two devices is recorded as James reported it. The devices, browsers and server command used were not recorded, and it took place before shared AI decisions and the TXT export were added to this version.
-- Shared AI decisions and the TXT export have still not been tried in a real browser or on two devices, and no live AI call was made.
+- Both tests on two devices are recorded as James reported them. The model's raw responses were not recorded.
+- Only Gemini with `gemini-3.5-flash-lite` was used in a live test.
 
 ### Evidence
 
 - docs/CP3_CROSS_DEVICE_INTEGRATION.md
 - server/sessionHandler.js
 - server/sessionRequestSize.test.js
+
+## CP3 - Cross-Device Shared Projects: Note About Missing Assignment Rules
+
+- Date: 2026-12-19
+- Contributor: James
+- AI tool/model: Claude Code with Claude Opus 5.5 (`claude-opus-5-5`)
+- Branch: `feat/cross-device-synchronization`
+- Related PR: [#28](https://github.com/WJovan/AI-in-the-Loop-in-Software-Project-Cycle-/pull/28)
+- Report: `docs/CP3_CROSS_DEVICE_INTEGRATION.md`, sections "Shared-project pages" and "Rules note tests"
+
+### What we asked the AI to do
+
+James answered every activity as both members of a shared project, but "Get AI decision" on the Agreement page still could not be used. He asked Claude Code to find out why, and then to add a suitable note without adding much explanatory text.
+
+### What the AI produced
+
+Claude Code reproduced the problem in a copy of the app without an API key. A shared project starts without assignment rules, only member A can enter them, and "Get AI decision" stays disabled while they are empty. The only sign was a short line on the Agreement page, which also told member B to enter the rules although member B cannot. The server log from James's test contained no decision request, which matched this cause. Claude Code then added one sentence for each member, shown on the Compare and Agreement pages while the rules are empty (`src/App.jsx`, `src/DecisionBoard.jsx`, a margin in `src/styles.css`), added `src/sharedProjectRules.test.js` (2 tests), and ran the checks listed in the report.
+
+### Human contribution and decisions
+
+James found the problem in his own test, asked for the cause, and asked for the note to stay short.
+
+### Accepted decisions
+
+- Member A reads "Enter the assignment rules in Project setup to request AI decisions." Member B reads that AI decisions can be requested once member A enters the rules in Project setup.
+- The note appears on the Compare page as well, so the members learn about the missing rules before opening the Agreement page.
+- Projects on one device keep their earlier note, and the existing Compare page note about missing answers is unchanged.
+
+### Rejected alternatives
+
+- Asking for the rules when a shared project is started: member A may not have the rules at hand yet, and the setup panel would change.
+
+### Gap between intention and output
+
+- Claude Code checked the note with automated tests and in one browser tab on one computer; James later checked it on two devices.
+
+### Evidence
+
+- docs/CP3_CROSS_DEVICE_INTEGRATION.md
+- src/App.jsx
+- src/DecisionBoard.jsx
+- src/styles.css
+- src/sharedProjectRules.test.js

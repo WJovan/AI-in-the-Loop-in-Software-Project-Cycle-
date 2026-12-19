@@ -264,10 +264,13 @@ export function createSessionStore({ now = Date.now, randomBytes = cryptoRandomB
     },
 
     // Marks one activity as being decided and returns the exact model input from the server copy.
-    // job is null when the same activity and inputs are already being decided.
-    startDecision(sessionId, token, activityId) {
+    // job is null when the same activity and inputs are already being decided, and, with
+    // onlyIfMissing, when the activity already has a decision for its current inputs.
+    startDecision(sessionId, token, activityId, { onlyIfMissing = false } = {}) {
       const { room, seat } = authorize(sessionId, token);
       const id = requireActivity(room, activityId);
+      // Any change to the inputs deletes the decision (see invalidate), so a stored one is current.
+      if (onlyIfMissing && room.project.agreement[id]) return { snapshot: snapshot(room, seat), job: null };
       if (!room.project.rules.trim()) throw new SessionError(400, 'Enter the assignment rules in Project setup to request a decision.');
       const preferences = room.project.preferences.map(p => p[id]);
       if (!preferences.every(p => categoryIds.includes(p?.category))) throw new SessionError(400, 'Both members need to choose a policy for this activity first.');

@@ -17,6 +17,9 @@ const OFFLINE_ERROR = 'Could not reach the server. Check the connection and try 
 const REMOVED_ACTIVITY = 'An activity you were editing was removed on another device.';
 const SAVE_ERROR = 'This change could not be saved.';
 const LEFT_ERROR = 'You left the shared project.';
+const EXPIRED_ERROR = 'This shared project is no longer available.';
+const UNSAVED_ERROR = 'Some of your edits are not saved yet. Resolve the notice about them first.';
+const DECISION_ERROR = 'Could not request an AI decision. Please retry.';
 const categoryIds = CATEGORIES.map(category => category.id);
 
 function parseField(field) {
@@ -87,7 +90,9 @@ function readEdits(storage, session) {
  *   - rejected: the server refused an edit; it stays on screen and is sent again once it changes
  *   - expired: the project is gone or this tab is no longer a member
  * - project: the latest saved project with this member's unsaved edits on top
- * - snapshot: the latest version confirmed by the server, without unsaved edits
+ * - snapshot: the latest version confirmed by the server, without unsaved edits. Its
+ *   pendingDecision names the activity whose AI decision is being prepared, or is null, and its
+ *   decisionErrors holds the latest failed decision of each activity.
  * - conflicts and rejected: the fields in those states, such as 'rules' or preferenceField(seat, id)
  * - error: the latest problem to show the member; it stays until clearError is called
  */
@@ -319,7 +324,7 @@ export function createSharedClient({
   }
   function expire(message) {
     expired = true;
-    error = message || 'This shared project is no longer available.';
+    error = message || EXPIRED_ERROR;
     clearPoll();
     failCommands(error);
   }
@@ -552,6 +557,26 @@ export function createSharedClient({
 
   const canEdit = () => !!session && !!snapshot && !expired;
 
+  // See flush in the object returned below.
+  function flushEdits() {
+    const promise = new Promise(resolve => waiters.push(resolve));
+    for (const field of [...typing.keys()]) stopTyping(field);
+    pump();
+    checkWaiters();
+    return promise;
+  }
+
+  // Saves this member's pending edits before a request that works on the server's copy of the
+  // project. Resolves null once everything is saved, otherwise the reason it is not.
+  async function saveFirst() {
+    const current = session;
+    const saved = await flushEdits();
+    if (session !== current) return LEFT_ERROR;
+    if (saved) return null;
+    if (expired) return error || EXPIRED_ERROR;
+    return offline ? OFFLINE_ERROR : UNSAVED_ERROR;
+  }
+
   return {
     getState: () => state,
     subscribe(listener) {
@@ -636,17 +661,59 @@ export function createSharedClient({
     addActivity: title => command({ type: 'addActivity', title }),
     removeActivity: activityId => command({ type: 'removeActivity', activityId }),
 
+    // Asks the server for one activity's AI decision; either member may ask. The server decides
+    // from its own copy of the project, so this member's pending edits are saved first. Resolves
+    // { ok, error } once the server has accepted or refused the request. The decision reaches both
+    // members by polling: snapshot.pendingDecision, then project.agreement or snapshot.decisionErrors.
+    async requestDecision(activityId) {
+      if (!canEdit()) return { ok: false, error: 'Open or join a shared project first.' };
+      if (!activityExists(snapshot.project, activityId)) return { ok: false, error: 'This activity no longer exists. It may have been removed on another device.' };
+      const problem = await saveFirst();
+      if (problem) return { ok: false, error: problem };
+      const current = session;
+      const { status, data } = await track(request('POST', `${sessionPath()}/decisions/${encodeURIComponent(activityId)}`, { body: {}, token: current.token }));
+      if (session !== current) return { ok: false, error: LEFT_ERROR };
+      let result = { ok: true };
+      if (status === 202) {
+        acceptSnapshot(data);
+        goOnline();
+      } else {
+        if (status === 0) goOffline();
+        else if (status === 401) expire(data?.error);
+        else if (status === 404) refresh(); // the activity or the whole project is gone
+        result = { ok: false, error: status === 0 ? OFFLINE_ERROR : data?.error || DECISION_ERROR };
+      }
+      emit();
+      return result;
+    },
+
+    // Gets the project for the TXT export: saves pending edits, reads the latest version, and checks
+    // that no decision is being prepared and every activity has one. Members who export the same
+    // revision get the same project, so the same text. Resolves { ok: true, project, revision }
+    // or { ok: false, error }.
+    async prepareExport() {
+      if (!canEdit()) return { ok: false, error: 'Open or join a shared project first.' };
+      const problem = await saveFirst();
+      if (problem) return { ok: false, error: problem };
+      const current = session;
+      const read = await refresh();
+      if (session !== current) return { ok: false, error: LEFT_ERROR };
+      if (!read) return { ok: false, error: expired ? error || EXPIRED_ERROR : OFFLINE_ERROR };
+      if (drafts.size || sending || commands.length) return { ok: false, error: 'Your latest edits are still being saved. Export again in a moment.' };
+      const latest = snapshot;
+      if (latest.pendingDecision) return { ok: false, error: 'An AI decision is still being prepared. Export when it is ready.' };
+      const { project } = latest;
+      if (!project.activities.length || project.activities.some(activity => !project.agreement[activity.id])) {
+        return { ok: false, error: 'Every activity needs an AI decision before the export.' };
+      }
+      return { ok: true, project, revision: latest.revision };
+    },
+
     // Sends pending edits now, without waiting for a typing pause. Resolves true once nothing is
     // waiting to be saved, or false if something cannot be saved yet (offline, a conflict, a
     // rejected edit, an expired project, or leaving first). An edit for an activity that was
     // removed meanwhile is dropped and reported through error.
-    flush() {
-      const promise = new Promise(resolve => waiters.push(resolve));
-      for (const field of [...typing.keys()]) stopTyping(field);
-      pump();
-      checkWaiters();
-      return promise;
-    },
+    flush: flushEdits,
     // True while an edit or activity change of this tab is not confirmed by the server, for
     // example while offline. Pages use it to warn before leaving.
     hasUnsavedEdits: () => drafts.size > 0 || sending !== null || commands.length > 0,

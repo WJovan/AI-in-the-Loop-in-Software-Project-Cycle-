@@ -202,67 +202,30 @@ function readResponse(name, result) {
   return content.filter(c => c.type === 'output_text').map(c => c.text).join('');
 }
 
-export function createRecommendationHandler({ env = {}, fetchImpl = fetch, retryDelayMs = 2000, requestTimeoutMs = AI_REQUEST_TIMEOUT_MS, logger = console } = {}) {
+const notConfigured = 'AI suggestions are not configured yet. Ask the project owner to finish setup.';
+
+// Runs AI requests with the configured provider. The HTTP endpoints below use it, and so do shared
+// projects (server/sessionHandler.js), whose decisions run on the server without a waiting request.
+// decide() and recommend() return { status, data } as the endpoints send it, or { cancelled: true }
+// when the caller's signal aborts first. The request deadline applies with or without a signal.
+export function createAIService({ env = {}, fetchImpl = fetch, retryDelayMs = 2000, requestTimeoutMs = AI_REQUEST_TIMEOUT_MS, logger = console } = {}) {
   const provider = [
     { name: 'claude', apiKey: env.ANTHROPIC_API_KEY?.trim(), model: env.ANTHROPIC_MODEL?.trim() || 'claude-haiku-5-5' },
     { name: 'openai', apiKey: env.OPENAI_API_KEY?.trim(), model: env.OPENAI_MODEL?.trim() || 'gpt-5.4-mini' },
     { name: 'gemini', apiKey: env.GEMINI_API_KEY?.trim(), model: env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite' },
   ].find(p => p.apiKey);
   const providerName = { claude: 'Claude', openai: 'GPT', gemini: 'Gemini' }[provider?.name];
-  return async (req, res, next) => {
-    const path = req.url?.split('?')[0];
-    const decision = path === '/api/decisions';
-    if (!decision && path !== '/api/recommendations') return next();
-    const startedAt = Date.now();
-    const send = (status, data) => {
-      if (res.destroyed || res.writableEnded) return;
-      logger.info('[AI result]', {
-        endpoint: path,
-        provider: providerName || 'unconfigured',
-        status,
-        durationMs: Date.now() - startedAt,
-      });
-      res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-      res.end(JSON.stringify(data));
-    };
-    if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return send(405, { error: 'Use POST to request AI suggestions.' }); }
-    let sameOrigin;
-    try { sameOrigin = !req.headers.origin || new URL(req.headers.origin).host === req.headers.host; } catch { sameOrigin = false; }
-    if (req.headers['sec-fetch-site'] === 'cross-site' || !sameOrigin) return send(403, { error: 'Request AI suggestions from this app.' });
-    if (req.headers['content-type']?.split(';')[0] !== 'application/json') return send(415, { error: 'Send activity choices as JSON.' });
-    if (!provider) return send(503, { error: 'AI suggestions are not configured yet. Ask the project owner to finish setup.' });
-    let input;
-    try {
-      const chunks = [];
-      let size = 0;
-      for await (const chunk of req) {
-        size += Buffer.byteLength(chunk);
-        if (size > (decision ? 65536 : 16384)) return send(413, { error: 'This activity is too long. Shorten the reasons and try again.' });
-        chunks.push(chunk);
-      }
-      input = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-    } catch { return send(400, { error: 'The activity choices could not be read.' }); }
-    if (decision && (!isText(input?.rules, 8000) || input.agreement !== undefined)) return send(400, { error: 'Enter the assignment rules (up to 8,000 characters).' });
-    if (!validInput(input)) return send(400, { error: 'Select valid policies. Keep reasons within 2,000 characters and agreement conditions within 500 characters.' });
+
+  async function run(decision, data, { signal: callerSignal } = {}) {
+    if (!provider) return { status: 503, data: { error: notConfigured } };
+    if (decision && (!isText(data?.rules, 8000) || data.agreement !== undefined)) return { status: 400, data: { error: 'Enter the assignment rules (up to 8,000 characters).' } };
+    if (!validInput(data)) return { status: 400, data: { error: 'Select valid policies. Keep reasons within 2,000 characters and agreement conditions within 500 characters.' } };
     // Only this activity, two perspectives and the optional proposed policy are sent.
-    input = { ...(decision ? { rules: input.rules } : {}), activity: { title: input.activity.title, description: input.activity.description || '' }, preferences: input.preferences.map(p => ({ category: p.category, reason: p.reason || '' })), ...(input.agreement ? { agreement: { category: input.agreement.category, condition: input.agreement.condition || '' } } : {}) };
-    const clientController = new AbortController();
-
-    const onClientClose = () => {
-      if (!res.writableEnded) {
-        clientController.abort();
-      }
-    };
-
-    res.once('close', onClientClose);
-
-    if (res.destroyed) {
-      clientController.abort();
-    }
+    const input = { ...(decision ? { rules: data.rules } : {}), activity: { title: data.activity.title, description: data.activity.description || '' }, preferences: data.preferences.map(p => ({ category: p.category, reason: p.reason || '' })), ...(data.agreement ? { agreement: { category: data.agreement.category, condition: data.agreement.condition || '' } } : {}) };
 
     const signal = AbortSignal.any([
       AbortSignal.timeout(requestTimeoutMs),
-      clientController.signal,
+      ...(callerSignal ? [callerSignal] : []),
     ]);
 
     try {
@@ -335,7 +298,7 @@ export function createRecommendationHandler({ env = {}, fetchImpl = fetch, retry
           : response.status === 404 ? `The configured ${providerName} model was not found or is not accessible. Ask the project owner to check the model.`
           : response.status === 400 ? `${providerName} rejected the request. Ask the project owner to check model compatibility and request settings.`
           : 'AI suggestions are unavailable. Ask the project owner to check the configured model or try again later.';
-        return send(transient ? 503 : response.status === 429 ? 429 : 502, { error, provider: providerName, upstreamStatus: response.status });
+        return { status: transient ? 503 : response.status === 429 ? 429 : 502, data: { error, provider: providerName, upstreamStatus: response.status } };
       }
       const result = await response.json();
       signal.throwIfAborted();
@@ -350,7 +313,7 @@ export function createRecommendationHandler({ env = {}, fetchImpl = fetch, retry
           || !steps.every(step => isText(step, 350))) throw new Error('Invalid recommendations');
         const recommendations = steps.map(step => step.trim());
         if (new Set(recommendations).size !== steps.length) throw new Error('Duplicate recommendations');
-        return send(200, { category, explanation, evidence, recommendations });
+        return { status: 200, data: { category, explanation, evidence, recommendations } };
       }
       if (!validSuggestion(suggestion)) throw new Error('Invalid response');
       const missingReasons = input.preferences.filter(p => !p.reason.trim()).length;
@@ -367,9 +330,79 @@ export function createRecommendationHandler({ env = {}, fetchImpl = fetch, retry
       suggestion.strongReasonConflict = !categoriesDiffer && missingReasons === 0 && suggestion.strongReasonConflict;
       if (!categoriesDiffer && !suggestion.strongReasonConflict) suggestion.options = suggestion.options.slice(0, 1);
       if (input.agreement && suggestion.options.some(o => o.category !== input.agreement.category)) throw new Error('Suggested policy does not match the selected agreement');
-      return send(200, suggestion);
+      return { status: 200, data: suggestion };
     } catch (error) {
-      if (clientController.signal.aborted) {
+      if (callerSignal?.aborted) return { cancelled: true };
+
+      const timedOut = error.name === 'TimeoutError' || error.name === 'AbortError';
+      const message = timedOut ? `${providerName} took too long to respond. Please try again.`
+        : error.message === 'fetch failed' ? `${providerName} could not be reached. Please check the server connection and try again.`
+        : 'AI could not produce a valid suggestion. Please try again.';
+      return { status: timedOut ? 504 : 502, data: { error: message, provider: providerName } };
+    }
+  }
+
+  return {
+    // The provider's display name, or null when no API key is configured.
+    provider: providerName ?? null,
+    decide: (input, options) => run(true, input, options),
+    recommend: (input, options) => run(false, input, options),
+  };
+}
+
+export function createRecommendationHandler({ env = {}, fetchImpl = fetch, retryDelayMs = 2000, requestTimeoutMs = AI_REQUEST_TIMEOUT_MS, logger = console } = {}) {
+  const ai = createAIService({ env, fetchImpl, retryDelayMs, requestTimeoutMs, logger });
+  const providerName = ai.provider;
+  return async (req, res, next) => {
+    const path = req.url?.split('?')[0];
+    const decision = path === '/api/decisions';
+    if (!decision && path !== '/api/recommendations') return next();
+    const startedAt = Date.now();
+    const send = (status, data) => {
+      if (res.destroyed || res.writableEnded) return;
+      logger.info('[AI result]', {
+        endpoint: path,
+        provider: providerName || 'unconfigured',
+        status,
+        durationMs: Date.now() - startedAt,
+      });
+      res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify(data));
+    };
+    if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return send(405, { error: 'Use POST to request AI suggestions.' }); }
+    let sameOrigin;
+    try { sameOrigin = !req.headers.origin || new URL(req.headers.origin).host === req.headers.host; } catch { sameOrigin = false; }
+    if (req.headers['sec-fetch-site'] === 'cross-site' || !sameOrigin) return send(403, { error: 'Request AI suggestions from this app.' });
+    if (req.headers['content-type']?.split(';')[0] !== 'application/json') return send(415, { error: 'Send activity choices as JSON.' });
+    if (!providerName) return send(503, { error: notConfigured });
+    let input;
+    try {
+      const chunks = [];
+      let size = 0;
+      for await (const chunk of req) {
+        size += Buffer.byteLength(chunk);
+        if (size > (decision ? 65536 : 16384)) return send(413, { error: 'This activity is too long. Shorten the reasons and try again.' });
+        chunks.push(chunk);
+      }
+      input = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    } catch { return send(400, { error: 'The activity choices could not be read.' }); }
+    const clientController = new AbortController();
+
+    const onClientClose = () => {
+      if (!res.writableEnded) {
+        clientController.abort();
+      }
+    };
+
+    res.once('close', onClientClose);
+
+    if (res.destroyed) {
+      clientController.abort();
+    }
+
+    try {
+      const result = await (decision ? ai.decide : ai.recommend)(input, { signal: clientController.signal });
+      if (result.cancelled) {
         logger.info('[AI cancelled]', {
           endpoint: path,
           provider: providerName,
@@ -378,12 +411,7 @@ export function createRecommendationHandler({ env = {}, fetchImpl = fetch, retry
         });
         return;
       }
-
-      const timedOut = error.name === 'TimeoutError' || error.name === 'AbortError';
-      const message = timedOut ? `${providerName} took too long to respond. Please try again.`
-        : error.message === 'fetch failed' ? `${providerName} could not be reached. Please check the server connection and try again.`
-        : 'AI could not produce a valid suggestion. Please try again.';
-      return send(timedOut ? 504 : 502, { error: message, provider: providerName });
+      return send(result.status, result.data);
     } finally {
       res.removeListener('close', onClientClose);
     }

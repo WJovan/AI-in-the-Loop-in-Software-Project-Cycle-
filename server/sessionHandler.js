@@ -1,6 +1,8 @@
 import { SessionError } from './sessions.js';
 
-const ROUTE_METHODS = { create: ['POST'], join: ['POST'], session: ['GET', 'PATCH'] };
+const ROUTE_METHODS = { create: ['POST'], join: ['POST'], session: ['GET', 'PATCH'], decision: ['POST'] };
+// Logged in place of the real path, which contains the project's ID.
+const DECISION_ENDPOINT = '/api/sessions/:id/decisions/:activityId';
 
 function send(res, status, data, headers = {}) {
   res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers });
@@ -34,13 +36,34 @@ async function readJson(req, maxBytes) {
   return data;
 }
 
-export function createSessionHandler({ store, maxBodyBytes = 16384, logger = console } = {}) {
+// ai is the service from createAIService in server/ai.js; without it, decision requests get 503.
+export function createSessionHandler({ store, ai = null, maxBodyBytes = 16384, logger = console } = {}) {
+  // A decision runs after its request has been answered, so it continues when the member who asked
+  // closes the page, and both members see the result by polling. The store aborts job.signal when
+  // the activity's inputs change or the project is removed, and ignores any result after that.
+  async function runDecision(job) {
+    const startedAt = Date.now();
+    let outcome;
+    try {
+      outcome = await ai.decide(job.input, { signal: job.signal });
+    } catch (error) {
+      logger.error('[sessions] Unexpected AI error', error?.message);
+      outcome = { status: 502, data: { error: 'AI could not produce a valid suggestion. Please try again.' } };
+    }
+    const saved = store.finishDecision(job, outcome);
+    const durationMs = Date.now() - startedAt;
+    if (outcome?.cancelled) logger.info('[AI cancelled]', { endpoint: DECISION_ENDPOINT, provider: ai.provider, reason: 'project_changed', durationMs });
+    else logger.info('[AI result]', { endpoint: DECISION_ENDPOINT, provider: ai.provider || 'unconfigured', status: outcome?.status, saved, durationMs });
+  }
+
   return async (req, res, next) => {
     let url;
     try { url = new URL(req.url ?? '', 'http://localhost'); } catch { return next(); }
     const parts = url.pathname.split('/').filter(Boolean);
     if (parts[0] !== 'api' || parts[1] !== 'sessions') return next();
-    const route = parts.length === 2 ? 'create' : parts.length === 3 ? (parts[2] === 'join' ? 'join' : 'session') : null;
+    const route = parts.length === 2 ? 'create'
+      : parts.length === 3 ? (parts[2] === 'join' ? 'join' : 'session')
+      : parts.length === 5 && parts[3] === 'decisions' ? 'decision' : null;
     if (!route) return send(res, 404, { error: 'This shared project address does not exist.' });
     const methods = ROUTE_METHODS[route];
     if (!methods.includes(req.method)) return send(res, 405, { error: `Use ${methods.join(' or ')} for this request.` }, { Allow: methods.join(', ') });
@@ -60,6 +83,20 @@ export function createSessionHandler({ store, maxBodyBytes = 16384, logger = con
         }
         const body = await readJson(req, maxBodyBytes);
         return send(res, 200, store.apply(parts[2], token, body.op));
+      }
+      // POST /api/sessions/:id/decisions/:activityId asks for one activity's AI decision; either
+      // member may ask. The 202 reply shows the decision as pending; a request for an activity
+      // that is already being decided, or already has a decision, starts nothing new.
+      if (route === 'decision') {
+        const token = bearerToken(req);
+        await readJson(req, maxBodyBytes);
+        if (!ai) throw new SessionError(503, 'AI decisions are not available on this server.');
+        let activityId;
+        try { activityId = decodeURIComponent(parts[4]); } catch { activityId = null; }
+        const { snapshot, job } = store.startDecision(parts[2], token, activityId, { onlyIfMissing: true });
+        send(res, 202, snapshot);
+        if (job) runDecision(job).catch(error => logger.error('[sessions] Unexpected AI error', error?.message));
+        return;
       }
       const body = await readJson(req, maxBodyBytes);
       if (route === 'create') return send(res, 201, store.create({ name: body.name, members: body.members }));

@@ -10,11 +10,11 @@
 
 **Work period:** December 2026 (started 2026-12-17)
 
-**Endpoints:** `/api/sessions`, `/api/sessions/join`, `/api/sessions/:id`
+**Endpoints:** `/api/sessions`, `/api/sessions/join`, `/api/sessions/:id`, `/api/sessions/:id/decisions/:activityId`
 
 **Branch:** `feat/cross-device-synchronization`
 
-**Status:** In progress (server side, client synchronization and the shared-project pages done; AI decisions and the TXT export are not yet available in shared projects)
+**Status:** In progress (server side, client synchronization, shared-project pages, and shared AI decisions with the TXT export done; not yet used on two separate devices or with a live AI provider)
 
 ## 1. Objective
 
@@ -39,12 +39,14 @@ So far the work adds or changes these files:
 | File | Purpose |
 |---|---|
 | `server/sessions.js` (new) | Keeps shared projects on the server and enforces the behavior described in Section 4. |
-| `server/sessionHandler.js` (new) | HTTP routes under `/api/sessions`. Like the existing AI endpoint in `server/ai.js`, they refuse requests that a browser sends from another website (same-origin check) and accept changes only as JSON. |
-| `vite.config.js` (changed) | Adds these routes to `npm run dev` and `npm run preview`. The AI endpoint setup is unchanged. |
-| `src/sharedClient.js` (new) | Keeps one browser tab in sync with a shared project: it reads changes, saves this member's edits and reports a sync status. It also keeps unsaved edits, the step being shown and the activity being answered in the tab's storage, so that reloading the page loses none of them (see "Page reloads" in Section 4). It does not depend on React. |
+| `server/sessionHandler.js` (new) | HTTP routes under `/api/sessions`, including the one that asks for an AI decision. Like the existing AI endpoint in `server/ai.js`, they refuse requests that a browser sends from another website (same-origin check) and accept changes only as JSON. |
+| `server/ai.js` (changed) | The provider calls, retries and output checks behind the AI endpoints moved into a function, `createAIService`, that shared projects also use. The endpoints `/api/decisions` and `/api/recommendations` behave as before, and their existing tests pass unchanged. |
+| `vite.config.js` (changed) | Adds these routes to `npm run dev` and `npm run preview` and gives them the same AI provider settings as the existing AI endpoints, whose setup is unchanged. |
+| `src/sharedClient.js` (new) | Keeps one browser tab in sync with a shared project: it reads changes, saves this member's edits and reports a sync status. It keeps unsaved edits, the step being shown and the activity being answered in the tab's storage, so that reloading the page loses none of them (see "Page reloads" in Section 4). It also asks for AI decisions and gets the latest project for the TXT export. It does not depend on React. |
 | `src/useSharedProject.js` (new) | A React hook that connects a page to `src/sharedClient.js`. |
 | `src/SessionPanel.jsx` (new) | The panel for starting or joining a shared project, the notices shown in a shared project (invite code, conflicts, connection problems, errors) and the names of the sync statuses. |
-| `src/App.jsx` (changed) | Shows the shared project when this tab has one and sends each change to the server; otherwise works as before. |
+| `src/DecisionBoard.jsx` (changed) | The decision board on the Agreement page. In a shared project, it asks for decisions through the shared project and shows on both members' pages the decision being prepared and any failed decision. Unchanged for projects on one device. |
+| `src/App.jsx` (changed) | Shows the shared project when this tab has one and sends each change to the server; otherwise works as before. In a shared project, the Agreement page uses shared AI decisions and exports the TXT file from the latest version on the server. |
 | `src/styles.css` (changed) | Styles for the new panel and notices. |
 | `server/sessions.test.js` (new) | 22 server tests, which `node --test` counts as 34 because one of them has 12 sub-cases. |
 | `src/sharedClient.test.js` (new) | 21 tests in which several clients work against the real server routes. |
@@ -52,7 +54,12 @@ So far the work adds or changes these files:
 | `src/sharedProject.test.js` (new) | 5 tests in which copies of the app act as separate devices against the real server routes. |
 | `src/sharedClientReload.test.js` (new) | 6 tests of keeping unsaved edits, the step and the activity when a page is reloaded, with clients working against the real server routes. |
 | `src/sharedProjectReload.test.js` (new) | 4 tests in which copies of the app reload a page of a shared project and show the note about missing answers on the Compare page. |
-| `DECISIONS.md` (changed) | Adds entries that record the design decisions and the AI assistance for the server side and for page reloads. |
+| `server/aiService.test.js` (new) | 8 tests of `createAIService` with simulated provider responses, which `node --test` counts as 23 because two of them have 15 sub-cases in all. |
+| `server/sharedDecisions.test.js` (new) | 8 tests of the decision route with the real store, counted as 27 because two of them have 19 sub-cases in all. |
+| `src/sharedClientDecisions.test.js` (new) | 4 tests in which clients ask for AI decisions and prepare the export against the real server routes, counted as 8 because one of them has 4 sub-cases. |
+| `src/sharedProjectDecisions.test.js` (new) | 2 tests in which copies of the app act as the two members on the Agreement page. |
+| `PROMPT_CARD.md`, `docs/AI_SYSTEM_PROMPT.md` (changed) | Describe how shared projects request, store and cancel AI decisions. The prompt and the output format are unchanged. |
+| `DECISIONS.md` (changed) | Adds entries that record the design decisions and the AI assistance: one for the design and the server side, one for page reloads, and one for shared AI decisions and the TXT export. |
 | `docs/CP3_CROSS_DEVICE_INTEGRATION.md` (new) | This report. |
 
 No other existing file was changed, and no existing test was modified. Section 5 describes what the tests cover.
@@ -65,12 +72,13 @@ No other existing file was changed, and no existing test was modified. Section 5
 | `POST /api/sessions/join` | Member B joins with the invite code. The response contains the `sessionId` and B's token. |
 | `GET /api/sessions/:id?since=<revision>` | `:id` is the `sessionId`. Returns the latest project, or 204 (no content) if nothing has changed since that revision. |
 | `PATCH /api/sessions/:id` | Saves one change: a member's choice or reason for one activity, the assignment rules, or an added or removed activity. |
+| `POST /api/sessions/:id/decisions/:activityId` | Either member asks for the AI decision of one activity. The server answers 202 (accepted) at once and prepares the decision itself; both members receive the result or the error through polling. |
 
 A *token* is a random secret that identifies one member. Every request after creating or joining must send it as `Authorization: Bearer <token>`; a token placed in the URL is not accepted. A *revision* is a number that increases each time the shared project changes, so a device can tell whether its copy is current. In URLs and in the code, a shared project is called a session (hence `/api/sessions` and `sessionId`); `server/sessions.js` stores each one as a room and calls member A seat 0 and member B seat 1.
 
 ## 4. Design Decisions
 
-The task description (see Section 8) set the general approach: a REST API served by Vite middleware (request handlers that run inside the `npm run dev` and `npm run preview` servers, like the existing AI endpoint), polling, and storage in server memory. Claude Code then drafted a written plan with the details below, and James approved it on 2026-12-17, before any code was written; the plan is not stored in this repository. A few details were not part of that plan and were chosen during implementation: the numbers in the join limit (10 wrong codes, 10 minutes), the 2-minute limit after which an AI decision counts as stuck, and the details listed at the end of "Client synchronization" and "Shared-project pages". James has not reviewed these yet. The handling of page reloads described in "Page reloads" was added later, after James tested the pages on two devices.
+The task description (see Section 8) set the general approach: a REST API served by Vite middleware (request handlers that run inside the `npm run dev` and `npm run preview` servers, like the existing AI endpoint), polling, and storage in server memory. Claude Code then drafted a written plan with the details below, and James approved it on 2026-12-17, before any code was written; the plan is not stored in this repository. A few details were not part of that plan and were chosen during implementation: the numbers in the join limit (10 wrong codes, 10 minutes), the 2-minute limit after which an AI decision counts as stuck, and the details that "AI decision requests", "TXT export", "Client synchronization" and "Shared-project pages" each list as added during implementation. James has not reviewed these yet. The handling of page reloads described in "Page reloads" was added after James tested the pages on two devices.
 
 ### Getting updates
 
@@ -110,9 +118,28 @@ Not chosen: reusing the check in `src/DecisionBoard.jsx`, which ignores a late r
 
 ### AI decision requests
 
-One decision runs at a time per project, as on the existing decision board; while it runs, a request for another activity is refused with HTTP 409. If both members ask for the same activity with the same inputs, they share one request. A decision still running after 2 minutes is treated as stuck: the next request cancels it and starts a new one. If a decision fails, both members see the error and either one can try again. These server functions exist and are tested, but no HTTP route exposes them yet, so shared projects cannot call an AI provider.
+Either member asks for a decision with `POST /api/sessions/:id/decisions/:activityId`. The server checks that the assignment rules are not empty and that both members have chosen a policy for that activity, and answers HTTP 400 otherwise. It builds the model input from its own copy of the project: the rules, the activity's title and description, and both members' choices and reasons, without names, IDs or tokens. It then answers 202 (accepted) with the project, in which the activity is marked as being decided, and runs the decision in the background with the same provider code as `/api/decisions`: `createAIService` in `server/ai.js`, with the same prompt, output checks, retries and 60-second limit. Through polling, both members' pages show the decision being prepared and then its result or error.
+
+One decision runs at a time per project, as on the existing decision board; while it runs, a request for another activity is refused with HTTP 409. If both members ask for the same activity with the same inputs, both requests are answered and share one model call. A result is saved only if the activity's inputs have not changed in the meantime and the project still exists. A decision still running after 2 minutes is treated as stuck: the next request cancels it and starts a new one. This is only a safety net, because the 60-second limit normally ends every decision sooner. If a decision fails, both members see the error on that activity and either one can try again.
+
+These details were added during implementation and have not yet been reviewed by James:
+
+- A request for an activity that already has a decision starts nothing. A member whose page has not yet shown the result therefore cannot start a second model call.
+- Without an API key, the request is still accepted. The message that AI suggestions are not configured then appears on both members' pages as that activity's error, instead of the request being refused with HTTP 503.
+- The page saves the member's pending edits before asking, so the server decides from the latest answers. If they cannot be saved, for example during a conflict, the page says so and sends no request.
+- The server logs the end of each decision as `[AI result]`, or as `[AI cancelled]` when it is cancelled, in addition to the `[AI]` and `[AI retry]` entries that `createAIService` writes for each attempt. The reason for a cancellation is always `project_changed`, also when a stuck decision is replaced or the project is deleted. The log entries contain neither the project ID nor tokens.
 
 Not chosen: letting each device call the existing `/api/decisions` endpoint. The result would reach only the device that asked, and two devices asking at once would duplicate the model call.
+
+Not chosen: keeping the request open until the model answers, as `/api/decisions` does. The decision belongs to both members, but it would end if the member who asked lost the connection or closed the page.
+
+### TXT export
+
+In a shared project, "Export .txt" does not use the project on screen. It first saves the member's pending edits, then reads the latest version from the server and writes the file from that version, with the same function as on one device (`getAgreementText` in `src/logic.js`). It refuses when pending edits cannot be saved or the latest version cannot be read, while an edit is still being saved, while a decision is being prepared, or while an activity has no decision. Two members who export the same revision therefore get identical files. The file contains neither the project ID nor tokens.
+
+This detail was added during implementation and has not yet been reviewed by James: when the export is refused, the reason appears only briefly, in a message at the bottom right of the screen.
+
+Not chosen: exporting the project on screen. A page that has not yet received the other member's latest change, for example while offline, would export an outdated version.
 
 ### Client synchronization
 
@@ -150,13 +177,13 @@ Not chosen: saving every keystroke at once, which would send one request per cha
 - Notices show the invite code, a conflict with buttons to keep one's own version or use the latest one, a lost connection, a project that is no longer available, and errors from the server. All of them except the invite notices say that an edit is not saved or needs a choice, so they stay at the top of the window while the member scrolls, for example down to the answer being typed.
 - Leaving forgets the membership in this tab, and an invite code works only once, so the member cannot return to the project from this tab. Leave therefore first sends pending edits, then asks for confirmation, and warns when some edits are not saved, for example while offline. When the project is already gone, Leave does not ask.
 - While answers are missing, the Compare page says that "View AI decisions" becomes available once both members have answered every activity, and how many activities each member still has to answer, for example "You have 1 activity left, and Jamie has 3 activities left." A reloaded page returns to the step and activity it showed before (see "Page reloads").
-- AI decisions are not yet available in shared projects: the Agreement page says so and does not show the decision board.
+- On the Agreement page, both members see the decision board. A decision asked for by either member shows "Evaluating…" on both pages, and the other decision buttons stay disabled until it ends. The result then appears on both pages. After a failure, both pages show the error, and either member can use "Get AI decision" again. "Export .txt" works as described in "TXT export".
 
 These page details were added during implementation and have not yet been reviewed by James:
 
 - the confirmation before leaving, its warning about unsaved edits, and leaving without a question when the project is gone;
 - keeping those notices at the top of the window while the page scrolls;
-- the message on the Agreement page while AI decisions are not available in shared projects.
+- hiding a failed decision's error as soon as the member asks for that decision again, before the server answers.
 
 Not chosen: showing the other member's answers on the Preferences page as well. The Compare page already shows both members' answers side by side.
 
@@ -209,6 +236,10 @@ The review by a separate AI agent and the browser check took place on 2026-12-17
 | Production build (`npm run build`) | Same | Passed |
 | Mutation check, page reloads | Same | All 25 deliberate faults were detected |
 | Reload check | Same, with `npm run dev` and `npm run preview`, in two tabs of one browser, one of them behind a relay that stood in for its Wi-Fi | The pages worked as described below |
+| Automated tests (`npm test`) | Shared AI decisions and TXT export | 263/263 passed in each of 3 runs; 60 come from the four new test files |
+| Production build (`npm run build`) | Same | Passed |
+| Server smoke test, AI decisions | Same, without an API key | Passed on both `npm run dev` and `npm run preview` |
+| Mutation check, AI decisions | Same | All 27 deliberate faults were detected in the final run (see below) |
 
 ### Server tests
 
@@ -268,9 +299,20 @@ One earlier full run of `npm test` failed: `src/sharedProject.test.js` stopped w
 
 The two files also passed in 3 consecutive runs on their own, without React warnings. No existing test was modified.
 
+### AI decision tests
+
+The four test files for shared AI decisions and the TXT export never call an AI provider. Most route, client and page tests use a simulated AI model whose calls wait until the test gives them an answer, so a test can change the project while a decision is running. The AI service tests and a few route tests use the real `createAIService` with simulated provider replies instead. The files cover:
+
+- The AI service (`server/aiService.test.js`): the provider receives only the rules, the activity and both members' choices and reasons; invalid input or a missing API key is refused without a provider call; provider errors and invalid model output get the same messages as from `/api/decisions`; a caller that cancels stops a provider request, a wait before a retry, or a request not yet sent; the time limit, shortened in the test, applies even without a caller that can cancel; and the discussion suggestions run through the same service.
+- The decision route (`server/sharedDecisions.test.js`), with the real store and HTTP routes on a local port: both members asking at the same moment share one model call and both read the result; a request for an activity that already has a decision starts no call; changing an answer cancels the running call, and the next request uses the new answer; a result that arrives after the rules changed is ignored; removing the activity, or the project being deleted after 12 hours without requests, cancels its call, while an answer for another activity does not; a failed decision is shown to both members, the other member can retry, and a `needs_clarification` result is stored; 14 kinds of invalid or unauthorized request are refused before any model call; a route set up without the AI service, which happens only in tests, answers 503; without an API key both members see the configuration error; with the real AI service and a simulated provider, invalid model output is refused and a valid result is stored; and an unexpected error in the AI service does not leave the decision pending. The server's log entries contain neither the project ID nor tokens.
+- The client (`src/sharedClientDecisions.test.js`), with clients against the real routes: asking for a decision first saves a typed reason; nothing is sent before joining or for a removed activity; an edit in conflict must be resolved first; a lost connection is reported and recovers; a request the server refuses is not mistaken for a lost connection; the export is refused before every activity has a decision and while one is being prepared; both members get the same project and the same text at the same revision; a tab that has not yet received the other member's change cannot export the outdated version; and the export saves a typed edit first and reports a lost connection.
+- The pages (`src/sharedProjectDecisions.test.js`), with two copies of the app as the two members on the Agreement page, set up as in "Page tests": both members ask for the same decision at the same moment, which makes one model call; both pages show "Evaluating…" with the other buttons disabled, then the same result; both members download identical TXT files without the project ID or tokens; a member who is offline cannot export after the other member changed an answer, and the cleared decision appears once the connection is back; a failed decision appears on both pages, its error disappears as soon as a member asks again, and changing an answer during that request cancels it. The pages never call the single-device endpoint `/api/decisions`.
+
+Each test and subtest in these four files has a time limit (20 seconds for the page tests, 10 seconds for the others), so a fault that makes a request wait forever fails the test run instead of stopping it; see "Mutation check" below. The page tests for shared decisions also passed in 3 consecutive runs on their own, without React warnings.
+
 ### Browser check
 
-The pages were used with `npm run dev` in a browser based on Chromium 156, in up to three tabs on one computer. Each tab keeps its own `sessionStorage`, so two tabs can act as the two members. The following worked as designed:
+This check took place on 2026-12-17, before shared AI decisions and the TXT export were added. The pages were used with `npm run dev` in a browser based on Chromium 156, in up to three tabs on one computer. Each tab keeps its own `sessionStorage`, so two tabs can act as the two members. The following worked as designed:
 
 - Member A (Alex) started a shared project from the top bar. The invite code, its expiry time and "Copy code" appeared, and nothing was written to `localStorage`. Member B (Jamie) joined in another tab with the code typed in lower case, and A's code then disappeared.
 - B saw the rules and activities read-only. The rules and the activity "Data analysis" added by A appeared on B's page within a few seconds.
@@ -305,6 +347,8 @@ Not checked: these changes on a real iPad or any second device, in Safari or oth
 ### Server smoke test
 
 A temporary script, not stored in the repository, sent HTTP requests to a real `npm run dev` server and a real `npm run preview` server on the same computer (127.0.0.1), without a browser or AI calls. On both servers, creating a project returned 201 and joining returned 200; both members saving different answers for the same activity returned 200 and kept both answers; a poll with no changes returned 204; the app page returned 200; and the existing AI endpoint `/api/decisions` still answered, with 405 to a GET request because it accepts only POST.
+
+A second temporary script checked the AI decision route in the same way. It ran in a copy of the working files without the `.env` file, with no API key in the environment, so no AI provider could be called. On both servers, after member A saved the assignment rules and both members chose a policy for the same activity, member B's decision request returned 202 with that activity marked as being decided. The decision then ended with the message that AI suggestions are not configured, which member A's copy of the project showed as that activity's error, and no result was saved. A second request, from member A, also returned 202. A valid POST request to `/api/decisions` returned 503 (not configured), and the app page returned 200. The production build also passed in that copy.
 
 ### Mutation check
 
@@ -350,12 +394,22 @@ Page reloads (`src/sharedClient.js`, `src/App.jsx` and `src/SessionPanel.jsx`), 
 
 The tests failed in all 25 cases, each within 9 seconds.
 
+AI decisions and the TXT export (`server/ai.js`, `server/sessions.js`, `server/sessionHandler.js`, `src/sharedClient.js`, `src/DecisionBoard.jsx` and `src/App.jsx`), checked with the four new test files. Each of the 27 faults removed one of these safeguards:
+
+- AI service (5): passing a caller's cancellation on to the provider request; reporting a cancelled call as cancelled instead of as an error; checking the input; sending the provider only the rules, the activity and both members' answers; the time limit for each request.
+- Server (11): sharing one model call when both members ask for the same decision; cancelling a running decision when its inputs change, both in the store and in the call to the AI service (two faults); ignoring a result for changed inputs; starting nothing for an activity that already has a decision, both in the store and in the route (two faults); answering before the decision is finished; refusing requests when the route has no AI service; the same-origin check and accepting only JSON on the decision route (two faults); not leaving a decision pending after an unexpected error.
+- Client (6): saving pending edits before asking for a decision and before exporting (two faults); showing the decision as being prepared as soon as the server answers; reading the latest version before exporting; refusing the export while a decision is being prepared, and while an activity has no decision (two faults).
+- Pages (5): asking through the shared project instead of `/api/decisions`; showing a decision asked for by the other member; showing a failed decision; hiding its error as soon as a member asks again; exporting the version read from the server.
+
+The first run set a 10-second limit for every test on the command line. All 27 faults were detected, but three of them (not passing the cancellation on, no time limit for the request, and answering only after the decision finished) only because tests reached that limit. Under `npm test`, which sets no limit, those tests would have waited forever instead of failing, so each test in the four new files got a limit of its own. Without the command-line limit, the fault that makes the server answer only after the decision finished still kept the run from ending: when a test with subtests reached its limit, its function went on and started its next subtest, which had no limit and waited forever. Each subtest now has its own limit as well. In the final run, without any limit on the command line, the tests failed in all 27 cases. The slowest case took 80 seconds, because a fault that makes requests wait forever is detected only when the tests reach their limits.
+
 ## 6. Limitations
 
 ### Not yet tested or reviewed
 
-- The changes in "Page reloads" on two separate devices, on phones or tablets, and in other browsers. James's test on two devices over a local network, with an iPad mini as member B, took place before these changes and found the problems they address. Apart from that test, the pages were used only in tabs of one browser on one computer (see "Browser check" and "Reload check" in Section 5).
-- A project lost by the server, in a real browser; the page and client tests simulate it in Node. Apart from James's test, a lost connection was checked in a browser only through the relay described in "Reload check".
+- Two separate devices, real phones, other browsers, and access over a local network. The pages were used only in tabs of one browser on one computer (see "Browser check" in Section 5).
+- A lost connection, or a project lost by the server, in a real browser. The page and client tests simulate both in Node.
+- Shared AI decisions and the TXT export in a real browser. They were tested only in the simulated browser page and with scripted requests.
 - The 15-second request limit.
 - Calls to a live AI provider. None were made.
 - Use by people outside the team.
@@ -369,7 +423,7 @@ The tests failed in all 25 cases, each within 9 seconds.
 - With `npm run dev`, a page that lost its connection to the server still reloads itself once the connection returns; it now keeps the step, the activity and the unsaved edits. `npm run preview` does not reload the page.
 - The Preferences page remembers the position of the activity being answered, not the activity itself. If an activity before it is removed, for example on another device, the page shows the following activity instead, also after a reload.
 - A save that reaches the server only after the client has stopped waiting for it (15 seconds) can still be applied. If the member has changed that answer back to its saved value in the meantime, the late save replaces the member's choice. This case is not tested.
-- AI decisions and the TXT export are not yet available in shared projects; the Agreement page says so.
+- If the TXT export is refused, for example while a decision is being prepared, the reason appears only briefly, in a message at the bottom right of the screen.
 - A tab's membership is stored only in its `sessionStorage`, which the browser clears when the tab is closed; choosing Leave removes it as well. Because an invite code works only once, member B cannot rejoin the same project after that, and member A can only create a new project.
 - Member A cannot get a new invite code for the same project. If the code expires before member B joins, A has to start a new shared project.
 - If adding an activity fails, for example while offline, the typed name is cleared and the error appears only briefly, in a message at the bottom right of the screen.
@@ -379,7 +433,7 @@ The tests failed in all 25 cases, each within 9 seconds.
 
 ## 7. Conclusion
 
-In the checks described in Section 5, the server side and the client synchronization code behaved as designed. Two simulated members could create and join a shared project, save their own answers without overwriting each other and read the same project state, and AI decisions were cleared in the same situations as in the single-device workflow. The client kept unsaved edits through network failures, conflicting changes, refused edits and late replies. A review by a separate AI agent found that an earlier version of the client could overwrite a change made in another tab without reporting a conflict; this and the other problems it found were fixed and are covered by tests, except the server's size limit described in Section 6. In the page tests, two copies of the app acting as separate devices could start and join a shared project, answer at the same time and see both answers and the same comparison without reloading, while the project saved on each device stayed unchanged. Two tabs of a real browser acting as the two members could do the same; that check found a conflict notice outside the visible part of a scrolled page, which was fixed. The automated suite passed 203/203 tests in each of three runs after a test-setup problem that had made one earlier run fail was fixed (see "Page tests" in Section 5). The production build succeeded, and in the final runs the mutation checks detected every deliberate fault.
+In the checks described in Section 5, the server side and the client synchronization code behaved as designed. Two simulated members could create and join a shared project, save their own answers without overwriting each other and read the same project state, and AI decisions were cleared in the same situations as in the single-device workflow. The client kept unsaved edits through network failures, conflicting changes, refused edits and late replies. A review by a separate AI agent found that an earlier version of the client could overwrite a change made in another tab without reporting a conflict; this and the other problems it found were fixed and are covered by tests, except the server's size limit described in Section 6. In the page tests, two copies of the app acting as separate devices could start and join a shared project, answer at the same time and see both answers and the same comparison without reloading, while the project saved on each device stayed unchanged. Two tabs of a real browser acting as the two members could do the same; that check found a conflict notice outside the visible part of a scrolled page, which was fixed. With shared AI decisions, tested with a simulated AI model, two members asking for the same decision at the same moment caused one model call, and both pages showed the same result. A decision whose inputs changed was cancelled and never saved, a failed decision appeared on both pages and either member could ask again, and both members exported identical TXT files written from the server's latest version. On real `npm run dev` and `npm run preview` servers without an API key, the decision route accepted requests and stored the configuration error for both members. The automated suite passed 203/203 tests in each of three runs after a test-setup problem that had made one earlier run fail was fixed (see "Page tests" in Section 5), and 263/263 in each of three runs after shared AI decisions and the TXT export were added. The production build succeeded, and in the final runs the mutation checks detected every deliberate fault.
 
 James then tested the pages on two devices, with an iPad mini as member B, using a version of the app that also contained unfinished work on shared AI decisions. After B's connection was lost and restored, B's page reloaded, returned to Project setup and lost the answers given offline, and nothing explained why AI decisions could not be requested. A reloaded page now keeps the member's unsaved edits, step and activity, and the Compare page says how many answers are missing before "View AI decisions" becomes available; in the version this report describes, that button leads to the notice that AI decisions cannot be requested in a shared project yet. With these changes the suite passed 213/213 tests in each of three runs, the build succeeded, the mutation check detected all 25 deliberate faults, and the reload check in one browser behaved as designed.
 
@@ -391,5 +445,5 @@ Apart from James's test on two devices, these results come from automated tests,
 |---|---|
 | Tool and model | Claude Code with Claude Opus 5.5 (`claude-opus-5-5`). |
 | Starting material | A written task description prepared with the AI coding assistant Codex (model version not recorded). It is not stored in this repository; the next row summarizes it. Claude Code also read this repository's `README.md`, `CLAUDE.md`, `DECISIONS.md` and source code. |
-| What was asked | Plan and build cross-device collaboration for AI-led projects: two members on different devices each enter their own preferences, and both get the same comparison, AI decisions and TXT export. The description set the approach (Vite middleware with a REST API, polling, and storage in server memory) and these requirements: keep single-device and older projects working; stop concurrent changes from overwriting each other; avoid outdated or duplicate AI requests; keep the existing AI decision format and checks; leave environment settings and API keys as they are; keep the changes modular and backward compatible; add regression tests, and change existing tests only with James's permission; follow the project's documentation and AI disclosure rules. So far the server side, the client synchronization and the shared-project pages have been built; shared AI decisions and the TXT export have not. After testing the pages on two devices, James also asked Claude Code why member B's page lost its answers after the connection returned and why AI decisions could not be requested, and then to fix these problems before adding shared AI decisions (see "Page reloads" in Section 4). |
+| What was asked | Plan and build cross-device collaboration for AI-led projects: two members on different devices each enter their own preferences, and both get the same comparison, AI decisions and TXT export. The description set the approach (Vite middleware with a REST API, polling, and storage in server memory) and these requirements: keep single-device and older projects working; stop concurrent changes from overwriting each other; avoid outdated or duplicate AI requests; keep the existing AI decision format and checks; leave environment settings and API keys as they are; keep the changes modular and backward compatible; add regression tests, and change existing tests only with James's permission; follow the project's documentation and AI disclosure rules. The server side, the client synchronization, the shared-project pages, and shared AI decisions with the TXT export have been built. After testing the pages on two devices, James also asked Claude Code why member B's page lost its answers after the connection returned and why AI decisions could not be requested, and then to fix these problems before adding shared AI decisions (see "Page reloads" in Section 4). |
 | What it produced | The design in Section 4, the code and test files listed in Section 2, this report and the entries in `DECISIONS.md`. It also ran the checks in Section 5. |

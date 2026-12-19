@@ -420,3 +420,64 @@ James found the problem in his own test on two devices, described what he saw an
 - src/SessionPanel.jsx
 - src/sharedClientReload.test.js
 - src/sharedProjectReload.test.js
+
+## CP3 - Cross-Device Shared Projects: AI Decisions and TXT Export
+
+- Date: 2026-12-18
+- Contributor: James
+- AI tool/model: Claude Code with Claude Opus 5.5 (`claude-opus-5-5`)
+- Branch: `feat/cross-device-synchronization`
+- Related PR: not opened yet
+- Report: `docs/CP3_CROSS_DEVICE_INTEGRATION.md`
+
+### What we asked the AI to do
+
+Make AI decisions and the TXT export work in shared projects, following the plan that James approved on 2026-12-17 (see the entry "CP3 - Cross-Device Shared Projects: Design and Server Side" above). Either member asks for an activity's AI decision, the server prepares it once from its own copy of the project, both members see the same result or error, and both can export the same TXT file. The request also required keeping the single-device decision board and the existing AI endpoints working as before, keeping the prompt and output format, leaving `server/ai.test.js` unchanged unless James agreed otherwise, and updating `PROMPT_CARD.md` and `docs/AI_SYSTEM_PROMPT.md` together.
+
+### What the AI produced
+
+Claude Code moved the provider calls, retries and output checks in `server/ai.js` into a new function, `createAIService`, which the existing endpoint handler now calls. It added the decision route to `server/sessionHandler.js`, with a small change to `startDecision` in `server/sessions.js`, and connected the route to the AI provider settings in `vite.config.js`. On the page side, it added `requestDecision` and `prepareExport` to `src/sharedClient.js`, a shared mode to `src/DecisionBoard.jsx`, and the export from the server's version to `src/App.jsx`. It wrote four test files (`server/aiService.test.js`, `server/sharedDecisions.test.js`, `src/sharedClientDecisions.test.js` and `src/sharedProjectDecisions.test.js`), updated `PROMPT_CARD.md`, `docs/AI_SYSTEM_PROMPT.md` and the report, and ran the checks that the report describes.
+
+### Human contribution and decisions
+
+James approved the plan for this work on 2026-12-17. The plan included answering a decision request at once and preparing the decision in the background, letting both members' requests for the same decision share one model call, discarding results for changed inputs, and the checks before the export. On 2026-12-18 he asked Claude Code to carry it out. He has not yet reviewed the resulting code or the details listed under "Gap between intention and output".
+
+### Accepted decisions
+
+- The server answers a decision request with HTTP 202 at once and prepares the decision in the background, so the decision does not depend on the connection of the member who asked. Both members receive the result or the error through polling.
+- The server builds the model input from its own copy of the project, with the same fields as `/api/decisions`. A request names only the activity, so the decision always uses the answers saved on the server.
+- Shared projects use the same provider code as `/api/decisions` through `createAIService`, so the prompt, output checks, retries and time limit are the same.
+- A result is saved only if the activity's inputs are unchanged and the project still exists, and changed inputs cancel the running model call.
+- The TXT export is written from the latest version on the server, after the member's pending edits are saved, and only when no decision is being prepared and every activity has one.
+
+### Rejected alternatives
+
+- Letting each device call `/api/decisions`: only the device that asked would receive the result, and two devices asking at once would duplicate the model call.
+- Keeping the decision request open until the model answers: the decision would end if the member who asked lost the connection or closed the page.
+- Exporting the project shown on screen: a page that has not yet received the other member's latest change would export an outdated version.
+
+### Gap between intention and output
+
+- Some details were chosen during implementation rather than in the approved plan, and James has not reviewed them yet. A request for an activity that already has a decision starts nothing. Without an API key, the request is accepted and the "not configured" message appears on both members' pages as that activity's error; the plan expected an HTTP 503 reply. The page saves pending edits before asking for a decision. The server log marks every cancelled decision with the reason `project_changed`. A refused export shows its reason only briefly. A failed decision's error is hidden as soon as a member asks for that decision again.
+- Moving the provider code into `createAIService` changed `server/ai.js`, a file maintained by another team member. Its existing tests in `server/ai.test.js` passed without modification, but that team member has not reviewed the change.
+- Claude Code removed the check that hides a failed decision's error during a new request, without giving a reason. It noticed this before the checks were finished, restored the check and added a page test for it.
+- The mutation check, in which faults are added on purpose to confirm that the tests notice them, found that some faults made `npm test` wait forever instead of failing. Each test and subtest in the four new test files now has a time limit of at most 20 seconds, and the final mutation check detected all 27 faults without any other limit.
+- The entry on the server side noted that shared AI decisions could not be requested yet; this change adds that route.
+- The checks used simulated AI responses, scripted requests without an API key and a simulated browser page, all on one computer. No live AI call was made, and shared decisions have not been tried in a real browser or on two devices. Review of the code by another team member remains pending.
+
+### Evidence
+
+- docs/CP3_CROSS_DEVICE_INTEGRATION.md
+- PROMPT_CARD.md
+- docs/AI_SYSTEM_PROMPT.md
+- server/ai.js
+- server/sessions.js
+- server/sessionHandler.js
+- vite.config.js
+- src/sharedClient.js
+- src/DecisionBoard.jsx
+- src/App.jsx
+- server/aiService.test.js
+- server/sharedDecisions.test.js
+- src/sharedClientDecisions.test.js
+- src/sharedProjectDecisions.test.js

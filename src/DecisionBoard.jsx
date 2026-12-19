@@ -1,14 +1,26 @@
 import React, { useState } from 'react';
 import { AI_REQUEST_TIMEOUT_MS, CATEGORIES, permitsAI } from './logic.js';
 
-export default function DecisionBoard({ project, rows, setProject, download, editRules }) {
+// requestDecision, pendingId and errors are passed only for a shared project (see src/App.jsx). The
+// server then prepares each decision and keeps, for both members, the results, the activity being
+// decided (pendingId) and the latest failed decision of each activity (errors).
+export default function DecisionBoard({ project, rows, setProject, download, editRules, requestDecision, pendingId, errors }) {
   const [pending, setPending] = useState('');
   const [error, setError] = useState('');
+  const shared = typeof requestDecision === 'function';
+  // The activity being decided: asked for on this page or, in a shared project, by either member.
+  const busy = pending || (shared && pendingId) || '';
   async function decide(row) {
-    if (pending) return;
+    if (busy) return;
     const id = row.activity.id;
     setPending(id);
     setError('');
+    if (shared) {
+      const result = await requestDecision(id);
+      if (!result.ok) setError(result.error);
+      setPending('');
+      return;
+    }
     try {
       const response = await fetch('/api/decisions', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -28,12 +40,16 @@ export default function DecisionBoard({ project, rows, setProject, download, edi
   }
   return <section className="panel workspace-panel">
     <h2>AI policy decisions</h2>
-    <p>The model receives the assignment rules, the selected activity and both perspectives. Each result is saved automatically.</p>
+    {shared
+      ? <p>The model receives the assignment rules, the selected activity and both perspectives. Each result is saved in the shared project, so both members see the same decisions.</p>
+      : <p>The model receives the assignment rules, the selected activity and both perspectives. Each result is saved automatically.</p>}
     <button className="outline-btn" onClick={editRules}>Review assignment rules</button>
     {!project.rules?.trim() && <p>Enter the assignment rules in Project setup to request a decision.</p>}
     {error && <p role="alert">{error}</p>}
     <div className="agreements">{rows.map(row => {
       const result = row.final;
+      // A failed decision stays on the card until a new request for that activity starts.
+      const failed = !result && busy !== row.activity.id && errors?.[row.activity.id];
       return <article className="agreement-card" key={row.activity.id}>
         <h3>{row.activity.title}</h3>
         {result ? <>
@@ -44,8 +60,9 @@ export default function DecisionBoard({ project, rows, setProject, download, edi
             <ul>{result.recommendations.map(step => <li key={step}>{step}</li>)}</ul>
           </div>}
         </> : null}
-        {(!result || (permitsAI(result.category) && !result.recommendations?.length)) && <button className="outline-btn" disabled={!!pending || !row.complete || !project.rules?.trim()} onClick={() => decide(row)}>
-          {pending === row.activity.id ? 'Evaluating…' : result ? 'Refresh decision with recommendations' : 'Get AI decision'}
+        {failed && <p role="alert">{failed}</p>}
+        {(!result || (permitsAI(result.category) && !result.recommendations?.length)) && <button className="outline-btn" disabled={!!busy || !row.complete || !project.rules?.trim()} onClick={() => decide(row)}>
+          {busy === row.activity.id ? 'Evaluating…' : result ? 'Refresh decision with recommendations' : 'Get AI decision'}
         </button>}
       </article>;
     })}</div>

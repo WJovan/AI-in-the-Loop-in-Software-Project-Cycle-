@@ -314,3 +314,256 @@ this documentation revision remains pending.
 - docs/CP3_AI_DECISION_EVALUATION.md
 - docs/CP3_UNSEEN_EVALUATION.md
 - docs/CP3_AI_RELIABILITY.md
+
+## CP3 - Cross-Device Shared Projects: Design and Server Side
+
+- Date: 2026-12-17 to 2026-12-18
+- Contributor: James
+- AI tool/model: Claude Code with Claude Opus 5.5 (`claude-opus-5-5`); the task description was prepared with Codex (model version not recorded)
+- Branch: `feat/cross-device-synchronization`
+- Related PR: [#28](https://github.com/WJovan/AI-in-the-Loop-in-Software-Project-Cycle-/pull/28)
+- Report: `docs/CP3_CROSS_DEVICE_INTEGRATION.md`
+
+### What we asked the AI to do
+
+Plan and build cross-device collaboration for AI-led projects. Member A creates a shared project and member B joins it from another device; each member enters only their own preferences, and both see the same comparison, AI decisions and TXT export. The task description, which is not stored in this repository, set the approach: a REST API served by the existing Vite development and preview servers, polling for changes, and storage in server memory. It also required keeping single-device and older projects working, stopping concurrent changes from overwriting each other, avoiding outdated or duplicate AI requests, keeping the existing AI decision format, leaving environment settings and API keys unchanged, adding regression tests, and changing existing tests only with James's permission.
+
+### What the AI produced
+
+Claude Code drafted a written plan with the details below; the plan is not stored in this repository. This entry covers the design and the server side, which Claude Code then built: `server/sessions.js` keeps shared projects in memory, `server/sessionHandler.js` serves the `/api/sessions` routes, `vite.config.js` adds these routes to `npm run dev` and `npm run preview`, and `server/sessions.test.js` adds 22 tests. Claude Code also wrote the report and this entry, and ran the automated tests, production build, smoke test and mutation check for the server side that the report describes.
+
+### Human contribution and decisions
+
+James set the approach and the requirements in the task description and approved Claude Code's plan on 2026-12-17, before any code was written. He decided that only member A edits the assignment rules and the list of activities, and that each member sees the other's answers as soon as they are saved. He also reviewed the report and asked for changes to it.
+
+### Accepted decisions
+
+- Devices ask the server for changes about once per second, and the server answers 204 when nothing has changed, so each member sees the other's changes without reloading.
+- Shared projects are kept in the memory of the Node process that runs `npm run dev` or `npm run preview`. A project is deleted after 12 hours without requests, and at most 50 can be open at once.
+- Member B joins once with an 8-character invite code that is valid for 1 hour. Each member is identified by a random token, of which the server stores only a SHA-256 hash. After 10 wrong codes from one network address, joining from that address is refused until 10 minutes after the first wrong code.
+- Each request saves one change. The assignment rules and each member's answer for each activity have their own revision number, so a change based on an outdated version is rejected with HTTP 409 instead of overwriting a newer one.
+- Only member A edits the assignment rules and activities, and each member edits only their own answers. The server identifies the member from the token, not from the request data.
+- AI decisions are cleared in the same situations as in the single-device workflow, and one decision runs at a time per project, so outdated or duplicate requests are avoided. These server functions were tested before any HTTP route used them; the route was added with shared AI decisions (see the entry "CP3 - Cross-Device Shared Projects: AI Decisions and TXT Export").
+
+### Rejected alternatives
+
+- WebSockets or server-sent events: changes would arrive instantly, but they add more moving parts than a two-person tool needs.
+- A database or files: projects would survive a restart, which classroom demos and tests do not need.
+- User accounts and passwords: out of scope for this course project.
+- Sending the whole project from each device: the last upload would erase the other member's answers.
+- Hiding answers until both members have answered: answers would be more independent, but James preferred immediate visibility.
+- Letting each device call the existing `/api/decisions` endpoint: only the device that asked would receive the result, and two devices asking at once would duplicate the model call.
+
+### Gap between intention and output
+
+- A few details were chosen during implementation rather than in the approved plan: the numbers in the join limit (10 wrong codes, 10 minutes) and the 2-minute limit after which an AI decision counts as stuck. James reviewed them on 2026-12-19.
+- The server refuses requests larger than 16 KB, so assignment rules longer than about 5,400 Chinese characters cannot be saved, although the page allows 8,000 characters. This was found after the server side was built and was fixed later (see the entry "CP3 - Cross-Device Shared Projects: Request Size Limit and Test on Two Devices").
+- Shared AI decisions could not be requested at this point, because no route exposed the server functions; the route was added later.
+- All shared projects are lost when the server process stops or restarts.
+- The checks used simulated data and scripted requests on one computer, and no live AI call was made at this point. A team member (GitHub: WJovan) later reviewed the pull request and requested changes, which the later entries address; approval of the pull request is pending.
+
+### Evidence
+
+- docs/CP3_CROSS_DEVICE_INTEGRATION.md
+- server/sessions.js
+- server/sessionHandler.js
+- server/sessions.test.js
+- vite.config.js
+
+## CP3 - Cross-Device Shared Projects: Keeping Unsaved Edits, Step and Activity When a Page Reloads
+
+- Date: 2026-12-18
+- Contributor: James
+- AI tool/model: Claude Code with Claude Opus 5.5 (`claude-opus-5-5`)
+- Branch: `feat/cross-device-synchronization`
+- Related PR: [#28](https://github.com/WJovan/AI-in-the-Loop-in-Software-Project-Cycle-/pull/28)
+- Report: `docs/CP3_CROSS_DEVICE_INTEGRATION.md`, section "Page reloads"
+
+### What we asked the AI to do
+
+James tested a shared project on two devices with `npm run dev`, with member B on an iPad mini, using a version of the app that also contained unfinished work on shared AI decisions. When B's Wi-Fi was turned off and on again, B's browser page reloaded and showed Project setup instead of the step of the app B had been working on (the app's menu has four steps: Project setup, Preferences, Compare and Agreement), and the answers B had given offline were gone. AI decisions could not be requested, and the page did not say why. James asked Claude Code why this happened. After Claude Code explained the causes and proposed changes, he asked it to make them as a correction to the shared-project pages, to be committed before the work on shared AI decisions.
+
+### What the AI produced
+
+Claude Code reproduced the problem on one computer, with a relay program standing in for B's Wi-Fi, and found three causes: Vite's development client reloads the page once the connection to the server returns; unsaved edits were kept only in the page's memory, and the current step and activity only in its React state; and the Agreement step, where AI decisions are requested, stays locked until both members have answered every activity, without any message saying so. It then changed `src/sharedClient.js` to keep unsaved edits in the tab's `sessionStorage` and send them after a reload, `src/App.jsx` to return a reloaded page to its step and activity and to show on the Compare page how many activities each member still has to answer, and `src/SessionPanel.jsx` to say in the offline notice what a reload keeps. It added `src/sharedClientReload.test.js` (6 tests) and `src/sharedProjectReload.test.js` (4 tests), updated the report, wrote this entry and ran the checks that the report lists for page reloads.
+
+### Human contribution and decisions
+
+James found the problem in his own test on two devices, described what he saw and asked for the fix after Claude Code explained the causes. He decided that the fix is committed before the work on shared AI decisions, and he reviewed the changes before they were committed.
+
+### Accepted decisions
+
+- Unsaved edits are kept in the tab's `sessionStorage` together with the project's `sessionId` and the member's seat. A reloaded page sends them after its first successful read, each against the revision it started from, so an item changed elsewhere in the meantime becomes a conflict instead of being overwritten.
+- A value that was still being sent when the page reloaded is treated like a save whose reply was lost, so finding it on the server is not reported as a conflict.
+- Kept edits are restored only for the same project and member and only if they are valid edits for that member. They are removed once saved, when the member leaves and when the project is no longer available.
+- A reloaded page returns to the step it showed and to the position of the activity being answered. If the list of activities has become shorter than that position, the page shows the last activity.
+- While answers are missing, the Compare page says that "View AI decisions" becomes available once both members have answered every activity, and how many activities each member still has to answer.
+
+### Rejected alternatives
+
+- Turning off the automatic reload of `npm run dev`: it would not prevent reloads by the member or the browser, and it would change the development server for the whole app.
+- Keeping unsaved edits in `localStorage`: they would survive closing the tab, but a closed tab also loses the membership, so they could never be sent, and `localStorage` is shared by all tabs of a browser.
+
+### Gap between intention and output
+
+- Claude Code checked the changes with automated tests, a mutation check and a reload check in one browser on one computer. James later tested them on two devices (see the entry "CP3 - Cross-Device Shared Projects: Request Size Limit and Test on Two Devices").
+- Closing the tab still loses unsaved edits, together with the membership.
+- With `npm run dev`, the page still reloads itself when the connection returns; it now keeps the step, the activity and the unsaved edits.
+- The page remembers the position of the activity being answered, not the activity itself, so removing an earlier activity moves the page to the following one.
+- The wording of the new messages was chosen by Claude Code and reviewed by James.
+
+### Evidence
+
+- docs/CP3_CROSS_DEVICE_INTEGRATION.md
+- src/sharedClient.js
+- src/App.jsx
+- src/SessionPanel.jsx
+- src/sharedClientReload.test.js
+- src/sharedProjectReload.test.js
+
+## CP3 - Cross-Device Shared Projects: AI Decisions and TXT Export
+
+- Date: 2026-12-18
+- Contributor: James
+- AI tool/model: Claude Code with Claude Opus 5.5 (`claude-opus-5-5`)
+- Branch: `feat/cross-device-synchronization`
+- Related PR: [#28](https://github.com/WJovan/AI-in-the-Loop-in-Software-Project-Cycle-/pull/28)
+- Report: `docs/CP3_CROSS_DEVICE_INTEGRATION.md`
+
+### What we asked the AI to do
+
+Make AI decisions and the TXT export work in shared projects, following the plan that James approved on 2026-12-17 (see the entry "CP3 - Cross-Device Shared Projects: Design and Server Side" above). Either member asks for an activity's AI decision, the server prepares it once from its own copy of the project, both members see the same result or error, and both can export the same TXT file. The request also required keeping the single-device decision board and the existing AI endpoints working as before, keeping the prompt and output format, leaving `server/ai.test.js` unchanged unless James agreed otherwise, and updating `PROMPT_CARD.md` and `docs/AI_SYSTEM_PROMPT.md` together.
+
+### What the AI produced
+
+Claude Code moved the provider calls, retries and output checks in `server/ai.js` into a new function, `createAIService`, which the existing endpoint handler now calls. It added the decision route to `server/sessionHandler.js`, with a small change to `startDecision` in `server/sessions.js`, and connected the route to the AI provider settings in `vite.config.js`. On the page side, it added `requestDecision` and `prepareExport` to `src/sharedClient.js`, a shared mode to `src/DecisionBoard.jsx`, and the export from the server's version to `src/App.jsx`. It wrote four test files (`server/aiService.test.js`, `server/sharedDecisions.test.js`, `src/sharedClientDecisions.test.js` and `src/sharedProjectDecisions.test.js`), updated `PROMPT_CARD.md`, `docs/AI_SYSTEM_PROMPT.md` and the report, and ran the checks that the report describes.
+
+### Human contribution and decisions
+
+James approved the plan for this work on 2026-12-17. The plan included answering a decision request at once and preparing the decision in the background, letting both members' requests for the same decision share one model call, discarding results for changed inputs, and the checks before the export. On 2026-12-18 he asked Claude Code to carry it out, and on 2026-12-19 he reviewed the details listed under "Gap between intention and output".
+
+### Accepted decisions
+
+- The server answers a decision request with HTTP 202 at once and prepares the decision in the background, so the decision does not depend on the connection of the member who asked. Both members receive the result or the error through polling.
+- The server builds the model input from its own copy of the project, with the same fields as `/api/decisions`. A request names only the activity, so the decision always uses the answers saved on the server.
+- Shared projects use the same provider code as `/api/decisions` through `createAIService`, so the prompt, output checks, retries and time limit are the same.
+- A result is saved only if the activity's inputs are unchanged and the project still exists, and changed inputs cancel the running model call.
+- The TXT export is written from the latest version on the server, after the member's pending edits are saved, and only when no decision is being prepared and every activity has one.
+
+### Rejected alternatives
+
+- Letting each device call `/api/decisions`: only the device that asked would receive the result, and two devices asking at once would duplicate the model call.
+- Keeping the decision request open until the model answers: the decision would end if the member who asked lost the connection or closed the page.
+- Exporting the project shown on screen: a page that has not yet received the other member's latest change would export an outdated version.
+
+### Gap between intention and output
+
+- Some details were chosen during implementation rather than in the approved plan; James reviewed them on 2026-12-19. A request for an activity that already has a decision starts nothing. Without an API key, the request is accepted and the "not configured" message appears on both members' pages as that activity's error; the plan expected an HTTP 503 reply. The page saves pending edits before asking for a decision. The server log marks every cancelled decision with the reason `project_changed`. A refused export shows its reason only briefly. A failed decision's error is hidden as soon as a member asks for that decision again.
+- Moving the provider code into `createAIService` changed `server/ai.js`, a file maintained mainly by a team member (GitHub: WJovan). Its existing tests in `server/ai.test.js` passed without modification. This change was not yet part of the pull request when WJovan reviewed it.
+- Claude Code removed the check that hides a failed decision's error during a new request, without giving a reason. It noticed this before the checks were finished, restored the check and added a page test for it.
+- The mutation check, in which faults are added on purpose to confirm that the tests notice them, found that some faults made `npm test` wait forever instead of failing. Each test and subtest in the four new test files now has a time limit of at most 20 seconds, and the final mutation check detected all 27 faults without any other limit.
+- The entry on the server side noted that shared AI decisions could not be requested yet; this change adds that route.
+- The checks by Claude Code used simulated AI responses, scripted requests without an API key and a simulated browser page, all on one computer, without a live AI call. James later tested shared decisions on two devices with Gemini (see the entry "CP3 - Cross-Device Shared Projects: Request Size Limit and Test on Two Devices").
+
+### Evidence
+
+- docs/CP3_CROSS_DEVICE_INTEGRATION.md
+- PROMPT_CARD.md
+- docs/AI_SYSTEM_PROMPT.md
+- server/ai.js
+- server/sessions.js
+- server/sessionHandler.js
+- vite.config.js
+- src/sharedClient.js
+- src/DecisionBoard.jsx
+- src/App.jsx
+- server/aiService.test.js
+- server/sharedDecisions.test.js
+- src/sharedClientDecisions.test.js
+- src/sharedProjectDecisions.test.js
+
+## CP3 - Cross-Device Shared Projects: Request Size Limit and Test on Two Devices
+
+- Date: 2026-12-19
+- Contributor: James
+- AI tool/model: Claude Code with Claude Opus 5.5 (`claude-opus-5-5`)
+- Branch: `feat/cross-device-synchronization`
+- Related PR: [#28](https://github.com/WJovan/AI-in-the-Loop-in-Software-Project-Cycle-/pull/28)
+- Report: `docs/CP3_CROSS_DEVICE_INTEGRATION.md`, sections "Request size" and "Test on two devices"
+
+### What we asked the AI to do
+
+A team member (GitHub: WJovan) reviewed the pull request and asked for three things: a test of the cross-device feature on two physical devices, an answer on whether shared AI decisions and the TXT export would be finished before the final CP3 submission, and aligning the server's 16 KB request limit with the 8,000 characters that the page allows for the assignment rules. James asked Claude Code to check whether each point was valid and how to address it, without changing code. After Claude Code's answer, James tested the shared-project pages on two devices and reported that the checks Claude Code had listed all worked. He then asked Claude Code to record that test, to leave shared AI decisions and the TXT export as they were, since they were already built although not yet part of the version he had tested, to fix the size limit in the way it found suitable without special handling for Chinese text, and to update the statements in the report and in this file that said these points were not done.
+
+### What the AI produced
+
+Claude Code confirmed the size-limit point against the code: the server refused every request over 16 KB, while assignment rules of 8,000 characters can take about 24 KB in JSON when written in Chinese. It changed `server/sessionHandler.js` so that changes (`PATCH`) may be up to 64 KB while other requests keep the 16 KB limit, added `server/sessionRequestSize.test.js` (4 tests), recorded James's test on two devices in the report, updated the statements in the report and in this file that said these points were not done, and ran the checks listed in the report.
+
+### Human contribution and decisions
+
+James read the review, confirmed Claude Code's answer to it, ran the test on two devices and reported its results. He later repeated the test with the complete version, including shared AI decisions with Gemini (`gemini-3.5-flash-lite`), the TXT export, the note about missing assignment rules (see the entry "CP3 - Cross-Device Shared Projects: Note About Missing Assignment Rules") and the single-device workflow, and reported that every check passed. He also reviewed the implementation details listed in the earlier entries. Both tests used Chrome on Windows 11 and Chrome on an iPad, with `npm run dev`. He decided that shared AI decisions and the TXT export need no further change for the review, and that the size limit does not need special attention to Chinese text because the demo does not use long Chinese rules.
+
+### Accepted decisions
+
+- A change may be up to 64 KB. In JSON one character takes at most 6 bytes, so assignment rules of any 8,000 characters fit, and the store still limits the rules to 8,000 characters.
+- Creating and joining a project and asking for an AI decision keep the 16 KB limit, because they send only short data.
+- The existing test that refuses a request over 16 KB was left unchanged; it sends a request to create a project.
+
+### Rejected alternatives
+
+- One 64 KB limit for every request: only changes can be that large.
+- Limiting the rules by their size in bytes on the page: the number of characters allowed would depend on the text.
+
+### Gap between intention and output
+
+- Both tests on two devices are recorded as James reported them. The model's raw responses were not recorded.
+- Only Gemini with `gemini-3.5-flash-lite` was used in a live test.
+
+### Evidence
+
+- docs/CP3_CROSS_DEVICE_INTEGRATION.md
+- server/sessionHandler.js
+- server/sessionRequestSize.test.js
+
+## CP3 - Cross-Device Shared Projects: Note About Missing Assignment Rules
+
+- Date: 2026-12-19
+- Contributor: James
+- AI tool/model: Claude Code with Claude Opus 5.5 (`claude-opus-5-5`)
+- Branch: `feat/cross-device-synchronization`
+- Related PR: [#28](https://github.com/WJovan/AI-in-the-Loop-in-Software-Project-Cycle-/pull/28)
+- Report: `docs/CP3_CROSS_DEVICE_INTEGRATION.md`, sections "Shared-project pages" and "Rules note tests"
+
+### What we asked the AI to do
+
+James answered every activity as both members of a shared project, but "Get AI decision" on the Agreement page still could not be used. He asked Claude Code to find out why, and then to add a suitable note without adding much explanatory text.
+
+### What the AI produced
+
+Claude Code reproduced the problem in a copy of the app without an API key. A shared project starts without assignment rules, only member A can enter them, and "Get AI decision" stays disabled while they are empty. The only sign was a short line on the Agreement page, which also told member B to enter the rules although member B cannot. The server log from James's test contained no decision request, which matched this cause. Claude Code then added one sentence for each member, shown on the Compare and Agreement pages while the rules are empty (`src/App.jsx`, `src/DecisionBoard.jsx`, a margin in `src/styles.css`), added `src/sharedProjectRules.test.js` (2 tests), and ran the checks listed in the report.
+
+### Human contribution and decisions
+
+James found the problem in his own test, asked for the cause, and asked for the note to stay short.
+
+### Accepted decisions
+
+- Member A reads "Enter the assignment rules in Project setup to request AI decisions." Member B reads that AI decisions can be requested once member A enters the rules in Project setup.
+- The note appears on the Compare page as well, so the members learn about the missing rules before opening the Agreement page.
+- Projects on one device keep their earlier note, and the existing Compare page note about missing answers is unchanged.
+
+### Rejected alternatives
+
+- Asking for the rules when a shared project is started: member A may not have the rules at hand yet, and the setup panel would change.
+
+### Gap between intention and output
+
+- Claude Code checked the note with automated tests and in one browser tab on one computer; James later checked it on two devices.
+
+### Evidence
+
+- docs/CP3_CROSS_DEVICE_INTEGRATION.md
+- src/App.jsx
+- src/DecisionBoard.jsx
+- src/styles.css
+- src/sharedProjectRules.test.js

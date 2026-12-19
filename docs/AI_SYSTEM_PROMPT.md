@@ -2,7 +2,7 @@
 
 | Field | Record |
 | --- | --- |
-| Updated | 2026-11-29 |
+| Updated | 2026-12-18 |
 
 The following prompt reproduces the `instructions` string in [server/ai.js](../server/ai.js) verbatim. The same text is sent to each supported provider. Editing this document alone does not change the runtime prompt.
 
@@ -101,3 +101,12 @@ Every recommendation must comply with all applicable assignment restrictions.
 For not_allowed or needs_clarification, return an empty recommendations list.
 
 Never invent course policies, permissions, or exceptions.
+
+## Decision request context
+
+`buildRequest` sends the decision prompt above, `decisionInstructions` in [server/ai.js](../server/ai.js), together with:
+
+1. A user message containing `JSON.stringify(input)`: the assignment rules, one activity's title and description, and exactly two members' policy choices and reasons. Each request is independent; no conversation history is sent.
+2. A structured JSON output schema requiring `category`, `explanation`, `evidence`, and `recommendations`. Field descriptions and limits are defined in `decisionSchema` in [server/ai.js](../server/ai.js).
+
+On one device, the page sends the rules, the activity and both preferences to `POST /api/decisions`, and the server keeps only the fields listed above. In a shared project, where two members work on separate devices, the page sends only the activity's ID to `POST /api/sessions/:id/decisions/:activityId`, in which `:id` identifies the shared project. The server then builds the same input from its own copy of the shared project. The prompt, input fields, and schema are the same in both cases.

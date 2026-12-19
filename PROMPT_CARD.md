@@ -2,13 +2,15 @@
 
 | Field | Record |
 |---|---|
-| Updated | 2026-12-17 |
+| Updated | 2026-12-18 |
 | Primary endpoint | POST /api/decisions |
+| Shared-project decisions | POST /api/sessions/:id/decisions/:activityId |
 | Primary runtime prompt | `decisionInstructions` in [server/ai.js](server/ai.js) |
 | Legacy endpoint | POST /api/recommendations |
 | Legacy runtime prompt | `instructions` in [server/ai.js](server/ai.js) |
 | Prompt reference | [docs/AI_SYSTEM_PROMPT.md](docs/AI_SYSTEM_PROMPT.md) |
 | Implementation reference | PR #26, commit `bb5f2d6` |
+| Shared-project reference | [docs/CP3_CROSS_DEVICE_INTEGRATION.md](docs/CP3_CROSS_DEVICE_INTEGRATION.md) |
 | Project instructions | [CLAUDE.md](CLAUDE.md) |
 
 ## 1. What the AI does
@@ -27,6 +29,8 @@ The assignment rules determine the policy. Student preferences provide context b
 | `needs_clarification` | The applicable policy is missing, insufficient, ambiguous, or contradictory. |
 
 New projects use the AI-led workflow. Existing projects using the previous agreement workflow remain supported.
+
+Two members can also work on one AI-led project from separate devices, in a shared project kept on the server. There the server requests each decision with the same prompt and stores the result in the shared project, so both members see the same decisions (see Sections 4 to 6). Shared projects in general are described in [docs/CP3_CROSS_DEVICE_INTEGRATION.md](docs/CP3_CROSS_DEVICE_INTEGRATION.md).
 
 ### Legacy agreement workflow
 
@@ -87,7 +91,7 @@ The backend selects the first provider with a non-empty server-side API key.
 
 These are implementation defaults, not evidence that every model was tested or is available.
 
-Both endpoints use the selected provider without automatic provider switching.
+Both endpoints, and decisions in shared projects, use the selected provider without automatic provider switching.
 
 Requests contain the corresponding system instruction, the selected activity input serialized as JSON, and a structured output schema. The maximum output token budget is 2,200. Temperature is not explicitly configured.
 
@@ -116,6 +120,14 @@ The server constructs a smaller provider payload containing the rules, activity 
 Project names, member names, activity IDs, and unrelated project fields are not included in the constructed provider payload.
 
 Each request is independent and contains no previous conversation history.
+
+### Shared-project decision input
+
+In a shared project, either member sends `POST /api/sessions/:id/decisions/:activityId`, where `:id` is the shared project's ID and `:activityId` the activity's ID, with an empty JSON object as the body. The member's token, a random secret that the server issues when the member creates or joins the shared project, goes in the `Authorization` header. The request names only the activity. The other shared-project routes are listed in Section 3 of [docs/CP3_CROSS_DEVICE_INTEGRATION.md](docs/CP3_CROSS_DEVICE_INTEGRATION.md).
+
+The server first checks that the assignment rules are not empty and that both members have chosen a policy for the activity. It then builds the decision input from its own copy of the shared project: the assignment rules, the activity's title and description, and both members' policy choices and reasons. This is the same provider payload as above, without project names, member names, activity IDs, or tokens, and it passes the same input checks before any provider call.
+
+The assignment rules reach the shared project before any decision is requested, through a change request that may be up to 65,536 bytes, so rules of the full 8,000 characters that the page allows can be saved in a shared project. The decision request itself is limited to 16,384 bytes, as it carries only an empty JSON object.
 
 ### Legacy input contract
 
@@ -147,14 +159,26 @@ The provider schema requests all four fields and disallows additional properties
 The interface in [src/DecisionBoard.jsx](src/DecisionBoard.jsx) provides the following behavior:
 
 - **Get AI decision** requests a decision for an activity with both preferences completed and non-empty assignment rules.
-- **Evaluating…** is displayed during generation, and other decision request buttons are disabled.
-- Successful results are saved automatically in project state and persisted through the application's browser-local storage.
+- **Evaluating…** is displayed during generation, and other decision request buttons are disabled. In a shared project, this appears on both members' pages, whichever member asked.
+- Successful results are saved automatically in project state. A project on one device keeps them in the browser's local storage; a shared project keeps them on the server (see "Shared-project handling" below).
 - The displayed result includes the policy category, explanation, evidence when present, and recommended next steps for permitted activities.
 - **Refresh decision with recommendations** appears for an existing `allowed` or `limited` result without recommendations.
 - **Review assignment rules** returns users to Project setup.
 - Changing assignment rules clears previous AI decisions. Changing a preference clears the affected activity's decision.
-- Late successful responses are discarded if the project object has changed since the request began.
+- On one device, late successful responses are discarded if the project object has changed since the request began. Shared projects use the server-side check described below.
 - **Export .txt** requires at least one activity and a saved decision for every activity.
+
+### Shared-project handling
+
+In a shared project, the decision runs on the server instead of inside the request of the member who asked:
+
+- The server answers HTTP 202 at once with the shared project, in which `pendingDecision` names the activity being decided, and then calls the provider. Both members' pages learn the outcome by polling the shared project about once per second.
+- One decision runs at a time per shared project. A request for the activity already being decided, with the same inputs, starts no new provider call. A request for another activity is refused with HTTP 409 until the running decision ends, unless that decision has run for more than 2 minutes (see Section 6). A request for an activity that already has a decision starts nothing.
+- A successful result, including `needs_clarification`, is stored in the shared project's `agreement`, so both members see the same result. It is kept only in server memory, like the rest of the shared project, and is not written to either browser's local storage.
+- A failed decision stores its application error message (see Section 6) in the shared project's `decisionErrors`. Both members see the message on the activity's card until a new request for that activity starts or the activity's inputs change, and either member can request the decision again.
+- A result is stored only if the activity's inputs have not changed since the request started and the shared project still exists. The inputs are the assignment rules, the activity, and both members' choices and reasons.
+- Before sending a request, the page saves the member's pending edits, so the server decides from the latest answers. If they cannot be saved, for example while offline or during an editing conflict, no request is sent and the page says why.
+- **Export .txt** first saves the member's pending edits and reads the latest version of the shared project from the server. It refuses when the edits cannot be saved or the server cannot be read, while an edit is still being saved, while a decision is being prepared, or while any activity lacks a decision. Otherwise it writes the file from that server version, so two members who export the same version get the same text.
 
 ### Legacy output and handling
 
@@ -173,7 +197,7 @@ Users adopt suggestions through **Use as draft** or **Use for condition**. Exist
 
 ## 6. Failures and recovery
 
-Both endpoints use the shared backend request handler.
+Both endpoints use the same backend request handler, `createRecommendationHandler`. It runs each request through the function `createAIService` in `server/ai.js`. Shared projects call that function directly, so their decisions use the same retry policy, deadline, and failure messages.
 
 ### Retry and cancellation policy
 
@@ -181,12 +205,13 @@ Both endpoints use the shared backend request handler.
 - Default exponential backoff of two seconds before the second attempt and four seconds before the third attempt.
 - Retryable HTTP statuses: 408, 500, 502, 503, 504, and 529.
 - A valid Retry-After header can extend the backoff, capped at the configured request timeout.
-- The shared production deadline is 60 seconds, including upstream requests and retry waits. A long Retry-After can exhaust this deadline and result in HTTP 504.
-- The frontend request timeout is 75 seconds.
+- The production deadline is 60 seconds for both endpoints and for shared-project decisions, including upstream requests and retry waits. A long Retry-After can exhaust this deadline and result in HTTP 504.
+- On one device, the frontend request timeout is 75 seconds. In a shared project, the page waits only for the HTTP 202 reply, and the shared-project client gives up on it after 15 seconds.
 - HTTP 429 is not automatically retried.
 - Network retries are restricted to identifiable connection-stage error codes: `ECONNREFUSED`, `EAI_AGAIN`, and `UND_ERR_CONNECT_TIMEOUT`.
 - Generic TypeError exceptions, unknown network errors, connection resets, and ambiguous socket failures are not automatically retried.
 - Client disconnection aborts pending upstream requests and retry delays. Cancellation is logged separately, and the server avoids writing a response to a disconnected client.
+- A shared-project decision does not depend on the connection of the member who asked. It is cancelled when the activity's inputs change, when the activity is removed, or when the shared project is deleted after 12 hours without requests. A decision still running after 2 minutes is treated as stuck, and the next decision request cancels it. This is only a safety net, because the 60-second deadline normally ends every decision first. Every cancelled shared-project decision, whatever the cause, is logged as `[AI cancelled]` with the reason `project_changed`, and its result is never stored.
 - Retries use the same configured provider.
 
 ### Failure handling
@@ -210,9 +235,11 @@ Both endpoints use the shared backend request handler.
 
 The server returns application error messages rather than raw provider error bodies.
 
+In a shared project, the decision request has already been answered with HTTP 202 when the provider is called. Provider and output failures, including a missing API configuration, are therefore not sent as HTTP responses: the application error message is stored in `decisionErrors` and shown to both members. The shared-project route itself refuses some requests before any provider call: HTTP 400 when the assignment rules are empty, a member has not chosen a policy, or the body is not a JSON object; 409 while another activity is being decided; 404 when the activity or the shared project does not exist; and 401 for a missing or unknown member token. Like the other shared-project routes, it also answers 405, 403, 415, and 413 for the cases in the table above. It answers 503 only if the server was set up without the AI service, which `npm run dev` and `npm run preview` never do.
+
 ### User recovery
 
-In DecisionBoard, failed requests display an error and release the pending state. Users can request a missing decision again, review assignment rules, or return to earlier workflow steps.
+In DecisionBoard, failed requests display an error and release the pending state. Users can request a missing decision again, review assignment rules, or return to earlier workflow steps. In a shared project, a failed decision appears on the activity's card for both members, and either member can request it again.
 
 The project owner can check API credentials, model configuration, quota, and server connectivity.
 
@@ -233,6 +260,10 @@ A plausible but semantically incorrect category may pass all runtime checks. U10
 | Known-case rounds: 8/10, 8/10, 10/10 | Observed improvement on ten repeatedly evaluated policy scenarios | Independent generalization to unseen policies |
 | Unseen evaluation: 9/10 | Preliminary performance on ten new scenarios without further prompt modification | General model accuracy or independent human validation |
 | Live reliability: 14/15 Generate requests succeeded; three of four disrupted requests recovered automatically | Observed recovery during the recorded Gemini evaluation | A controlled before-and-after comparison or general provider reliability |
+| Automated regression tests after shared-project decisions were added (2026-12-18): 263/263 passed in each of three runs | The suite passed, including shared-project decisions with simulated provider responses: one provider call for simultaneous requests, cancellation when inputs change, the same result or error for both members, and the export checks | Live model behavior or provider availability in shared projects |
+| Shared-project decision route on `npm run dev` and `npm run preview` without an API key (2026-12-18) | Requests were accepted with HTTP 202, and the configuration error was stored for both members | Any provider call; none was made |
+| Automated regression tests after the remaining cross-device changes (2026-12-19): 279/279 passed in each of three runs | The suite passed with the page-reload changes, the request size limit and the note about missing assignment rules added | Live model behavior |
+| Manual test of shared-project decisions on two devices with Gemini `gemini-3.5-flash-lite` (2026-12-19), reported by James | Both members saw the same decisions, a changed answer removed its decision on both devices, and both exported identical TXT files | The quality of the decisions; the raw responses were not recorded |
 
 The known-case evaluation overlaps with examples included in the final runtime prompt.
 
@@ -251,7 +282,9 @@ The live reliability measurements were collected before the final timeout harden
 - Some evaluation records contain reconstructed inputs and response summaries rather than complete raw API transcripts.
 - The recorded live reliability results do not establish user benefit or provider-wide reliability. Logs do not contain unique request identifiers.
 - Restricted network retries reduce duplicate request risk but do not guarantee exactly-once provider execution. HTTP retries may repeat provider processing, and cancellation cannot undo completed provider work.
-- The application supports two members in a browser-local project without independent accounts, synchronized devices, or independently recorded consent.
+- The application supports exactly two members, in a browser-local project on one device or in a shared project on two devices, without independent accounts or independently recorded consent.
+- Shared projects, including their AI decisions and decision errors, exist only in the memory of the server process and are lost when it stops or restarts.
+- Shared-project decisions were checked with simulated provider responses, a smoke test without an API key, and one manual test of shared decisions on two devices (Chrome on Windows 11 and Chrome on an iPad) with Gemini `gemini-3.5-flash-lite`, which James reported as passing. The raw responses from that test were not recorded, and other providers were not tried with shared projects.
 - Free-text inputs are sent to the configured provider and may contain identifying information. Automatic redaction is not implemented.
 - In the legacy workflow, a valid category does not guarantee that detailed agreement restrictions are preserved. The CP2 legacy evaluation recorded a remaining semantic failure in T09.
 
@@ -269,9 +302,11 @@ The live reliability measurements were collected before the final timeout harden
 
 The executable prompts, provider configuration, validation, and retry behavior are implemented in [server/ai.js](server/ai.js).
 
-Review `decisionInstructions`, `instructions`, `buildRequest`, `readResponse`, and `createRecommendationHandler` when maintaining the AI integration.
+Review `decisionInstructions`, `instructions`, `buildRequest`, `readResponse`, `createAIService`, and `createRecommendationHandler` when maintaining the AI integration.
 
-The primary decision interface is implemented in [src/DecisionBoard.jsx](src/DecisionBoard.jsx). Project state, local persistence, and legacy agreement controls are implemented in [src/App.jsx](src/App.jsx). Shared categories and timeout settings are defined in [src/logic.js](src/logic.js).
+Shared-project decisions are requested through [server/sessionHandler.js](server/sessionHandler.js) and tracked and stored in [server/sessions.js](server/sessions.js). The page requests them and prepares the export through [src/sharedClient.js](src/sharedClient.js).
+
+The primary decision interface is implemented in [src/DecisionBoard.jsx](src/DecisionBoard.jsx). Project state, local persistence, and legacy agreement controls are implemented in [src/App.jsx](src/App.jsx). Categories and timeout settings used by both the pages and the server are defined in [src/logic.js](src/logic.js).
 
 Run the following commands from the repository root:
 

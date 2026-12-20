@@ -599,3 +599,12 @@ We planned, ran and observed the session and supplied every result, finding and 
 ### Evidence
 
 - docs/CP3_USER_TESTING.md
+
+## CP3 - Export guidance (session 1, F2)
+
+- Date: 2026-12-20
+- Tool: ChatGPT (Codex, GPT-6)
+- Request: Address the unclear disabled TXT export reported in #29 in a separate PR.
+- Output: Codex added a live count, progress bar and missing activity names in src/DecisionBoard.jsx and render checks in src/exportProgress.test.js.
+- Review: Proposed for human review. The count and export condition use the same rows to avoid stale progress. A clarification result still counts as a result, without implying approval.
+- Gap: 280 automated tests and the production build passed in a temporary copy. Whether students can now export without help still needs session 2 observation.

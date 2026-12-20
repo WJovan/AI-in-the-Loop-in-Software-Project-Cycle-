@@ -109,7 +109,7 @@ Each finding below first states what happened in the session or what was raised 
 | F2 | "Export .txt" needs an AI decision for every activity, and the page does not say so | James had to explain it. |
 | F3 | Some text is not clear enough | None recorded. |
 | F4 | The text is too small | None recorded. |
-| F5 | AI decisions cannot be changed | None recorded. |
+| F5 | The current AI-led agreement workflow does not let members directly edit AI decisions | None recorded. |
 
 ### F1. AI decisions need the assignment rules
 
@@ -131,22 +131,32 @@ Each finding below first states what happened in the session or what was raised 
 
 **In the session:** This was raised during the session. Which parts of the page were meant was not recorded. Both participants used laptop or desktop computers, so the comment does not refer to a phone screen.
 
-### F5. AI decisions cannot be changed
+### F5. Members cannot directly edit AI decisions
 
 **In the session:** This was raised during the session.
 
-**In the app:** The Agreement page shows each AI decision without any way to edit it. The members can change only what a decision is based on: their own answers or, for member A, the assignment rules. Changing an answer removes that activity's AI decision, and changing the rules removes all of them, so they can be requested again. This follows the AI-led workflow, proposed in Decision 003 and implemented as recorded in Decision 005 of [DECISIONS.md](../DECISIONS.md), in which the model decides each policy from the assignment rules instead of the students negotiating it. Projects saved before this workflow existed keep an Agreement page on which the members choose and edit the policies themselves.
+**In the app:** This is a limitation of the current AI-led agreement workflow. The Agreement page shows the model's decision for each activity, but neither member can edit it or replace it with a policy they agree on.
+
+Each member can change their own answer, which clears the decision for that activity. If member A changes the assignment rules, the app clears all decisions. Members can then request new decisions, but the model still determines each policy.
+
+Decisions 003 and 005 in [DECISIONS.md](../DECISIONS.md) describe the proposal and implementation of this workflow. Older projects saved under the human-led workflow still let members choose and edit policies themselves.
 
 ## 6. Follow-up
 
 James decided how to handle the findings:
 
-- **F5:** Not addressed in CP3, because there was not enough time. Letting the members change an AI decision would also change the AI-led workflow described in Decisions 003 and 005.
+- **F5:** Direct editing would require a change to the AI-led agreement workflow. There was too little time to make that change before the final presentation, so this limitation remains in CP3.
 - **F1 to F4:** Judged minor. No change is planned.
 
 No code was changed as a result of this session.
 
 ## 7. Limitations
+
+### AI-led agreement workflow (F5)
+
+Because members cannot directly edit AI decisions, the exported file records the model's policies even if the members would choose different ones. Completing the export does not establish that both members accepted those policies.
+
+### Limits of the evaluation
 
 - One pair of two participants was tested, while the evaluation plan proposed at least six students in three pairs.
 - Both participants are friends of James and study computer science. They may be more familiar with web apps than other students and less critical of the app.
@@ -158,9 +168,9 @@ No code was changed as a result of this session.
 
 ## 8. Conclusion
 
-On 2026-12-19, two computer science students from outside the team used AI Boundary Board in one shared project on two computers, with AI decisions from Gemini. They understood what each button does without explanation and completed the main workflow with one explanation from James, because the page does not say that every activity needs an AI decision before the file can be exported. They also noticed only on the Agreement page that AI decisions need the assignment rules. They said that some text is not clear enough or too small and that AI decisions cannot be changed. Compared with their earlier discussion without the app, James estimated that the pair had three fewer discussions about individual activities and spent about 10% less time working together. This may mean that the app made the discussion more efficient, or that AI decisions replaced discussions the pair would otherwise have had; the order of the two discussions may also explain part of it.
+On 2026-12-19, two computer science students from outside the team used AI Boundary Board in one shared project on two computers, with AI decisions from Gemini. They understood what each button does without explanation and completed the main workflow with one explanation from James, because the page does not say that every activity needs an AI decision before the file can be exported. They also noticed only on the Agreement page that AI decisions need the assignment rules. They said that some text is not clear enough or too small and that they could not directly edit AI decisions. Compared with their earlier discussion without the app, James estimated that the pair had three fewer discussions about individual activities and spent about 10% less time working together. This may mean that the app made the discussion more efficient, or that AI decisions replaced discussions the pair would otherwise have had. The order of the two discussions may also explain part of it.
 
-With one pair, one explanation from the facilitator and no questionnaire, the session does not meet the thresholds of the evaluation plan in README.md. It gives qualitative evidence and estimates about the CP3 version from outside the team, not measured results. AI decisions that cannot be changed remain an open limitation, and the other findings are not planned to be changed.
+With one pair, one explanation from the facilitator and no questionnaire, the session does not meet the thresholds of the evaluation plan in README.md. It gives qualitative evidence and estimates about the CP3 version from outside the team, not measured results. The current AI-led agreement workflow still prevents members from directly editing AI decisions (F5). No changes are planned for F1 to F4.
 
 ## 9. AI Assistance
 

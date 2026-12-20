@@ -574,7 +574,7 @@ James found the problem in his own test, asked for the cause, and asked for the 
 - Contributor: James
 - AI tool/model: Claude Code with Claude Opus 5.5 (`claude-opus-5-5`)
 - Branch: `docs/user-testing-1`
-- Related PR: not yet opened
+- Related PR: [#29](https://github.com/WJovan/AI-in-the-Loop-in-Software-Project-Cycle-/pull/29)
 - Report: `docs/CP3_USER_TESTING.md`
 
 ### What we asked the AI to do
@@ -587,7 +587,7 @@ Claude Code organized these results into `docs/CP3_USER_TESTING.md`, laid out li
 
 ### Human contribution and decisions
 
-We planned, ran and observed the session and supplied every result, finding and estimate in the report. We decided how to handle the findings: AI decisions that cannot be changed are not addressed in CP3 because there was not enough time, and the other findings are judged minor, with no change planned. We also chose to report the comparison with both readings.
+We planned, ran and observed the session and supplied every result, finding and estimate in the report. In the current AI-led agreement workflow, members cannot directly edit AI decisions (F5). We left this limitation in place because there was too little time to change the workflow before the final presentation. We judged F1 to F4 minor and planned no changes for them. We also chose to report the comparison with both readings.
 
 ### Gap between intention and output
 

@@ -626,3 +626,13 @@ We planned, ran and observed the session and supplied every result, finding and 
 - Output: Codex added a live count, progress bar and missing activity names in src/DecisionBoard.jsx and render checks in src/exportProgress.test.js.
 - Review: Proposed for human review. The count and export condition use the same rows to avoid stale progress. A clarification result still counts as a result, without implying approval.
 - Gap: 280 automated tests and the production build passed in a temporary copy. Whether students can now export without help still needs session 2 observation.
+
+## CP3 - A2 review worksheet and Session 2 protocol
+
+- Date: 2026-12-20
+- Tool: ChatGPT (Codex, GPT-6)
+- Request: Prepare the Session 2 protocol and replace provisional CP2 cases in PR #35 with the ten CP3 cases held out of prompt refinement.
+- Output: docs/evaluation/A2-Evaluation.html and docs/CP3_USER_TESTING_SESSION_2.md. Session 2 covers seven tasks, help received, clarity and feedback. Earlier work corrected how the two clarity ratings are read.
+- Decision: Use U01–U10 from docs/evaluation/cp3/unseen-case-details.md. Include the student statement for U06. Exclude reference labels, prior judgments, model categories and scores from the distributed HTML. The reviewer submits classifications and reasons before the facilitator supplies only ID and Actual from unseen-evaluation-results.csv for a separate category assessment.
+- Verification: Matched all ten activities and IDs to the CSV and extracted the rules from the case details. Synthetic browser checks covered initial locking, exports, rejection of the full CSV, isolation from earlier review data, session notes and clarity ratings.
+- Limitations: The published responses are summaries. Only category judgments can be assessed from the supplied data. Browser storage and the lock cannot enforce procedural blinding. Human review and Session 2 remain pending.

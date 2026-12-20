@@ -567,3 +567,12 @@ James found the problem in his own test, asked for the cause, and asked for the 
 - src/DecisionBoard.jsx
 - src/styles.css
 - src/sharedProjectRules.test.js
+
+## CP3 - A2 review worksheet and Session 2 protocol
+
+- Date: 2026-12-20
+- Tool: ChatGPT (Codex, GPT-6)
+- Request: Prepare an independent case review and external testing session, then publish the materials for review.
+- Output: docs/evaluation/A2-Evaluation.html and docs/CP3_USER_TESTING_SESSION_2.md. The worksheet uses the existing D01–D10 baseline and exports human observations separately from prior automated and AI judgments.
+- Choice: Kim authorized the preparation PR. D01–D10 were chosen provisionally because the repository provides full responses and a matching CSV template. The worksheet reads both clarity fields directly after a simulated check exposed a timing issue.
+- Gap: Checks used synthetic entries. No participant findings or human judgments are claimed. The assigned dataset and integrated build must be confirmed for the study.

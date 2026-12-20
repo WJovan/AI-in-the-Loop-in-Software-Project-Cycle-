@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, ArrowRight, ArrowLeft, Sparkles, Check, AlertCircle, Users, ClipboardList, Scale, FileCheck2, Download, RotateCcw, Trash2, ShieldCheck, WandSparkles, CircleHelp, CheckCircle2, Menu, X, BookOpen, LogOut, Link2 } from 'lucide-react';
 import { CATEGORIES, AI_REQUEST_TIMEOUT_MS, createProject, getComparison, prefillAlignedAgreement, getStats, getAgreementText, isValidProject, hasSavedAgreement } from './logic.js';
 
@@ -67,7 +67,31 @@ export default function App({sharedOptions}) {
  const download=()=>{if(!project)return;saveText(project)};
  // A shared project is exported from the latest version on the server, so both members get the same text.
  const exportShared=async()=>{const result=await shared.client.prepareExport();if(result.ok)saveText(result.project);else notify(result.error)};
- const navigate=(n)=>{if(sharedMode)shared.client.flush();if(n===3&&!aiLed&&!sharedMode)setProject(prefillAlignedAgreement);setSharing(false);setPage(n);setNavOpen(false);setSuggestion(null)};
+ const rulesField = useRef(null);
+ const rulesDialog = useRef(null);
+ const [destination, setDestination] = useState(null);
+ const missingRules = aiLed && !project.rules?.trim();
+ const showWarning = destination !== null && missingRules && page === 0 && !sharing;
+ useEffect(() => {
+   if (showWarning) rulesDialog.current.showModal();
+   else if (destination !== null) setDestination(null);
+ }, [showWarning, destination]);
+ const goToPage = n => {
+   if (sharedMode) shared.client.flush();
+   if (n === 3 && !aiLed && !sharedMode) setProject(prefillAlignedAgreement);
+   setSharing(false);
+   setPage(n);
+   setNavOpen(false);
+   setSuggestion(null);
+ };
+ const navigate = n => {
+   if (page === 0 && n !== 0 && missingRules && !sharing) {
+     setNavOpen(false);
+     setDestination(n);
+     return;
+   }
+   goToPage(n);
+ };
  const allCompared = rows.length>0 && rows.every(r=>r.complete);
  const allDecided = !!project && rows.length>0 && rows.every(r=>r.final?.category);
  const nextLabel = aiLed?'View AI decisions':'Create agreement';
@@ -114,7 +138,40 @@ export default function App({sharedOptions}) {
     <div className="hero"><div><div className="hero-badge"><span/> WORK BETTER TOGETHER</div><h1>Set your team's <em>AI boundaries.</em></h1><p>{aiLed||!project?'Compare both perspectives and see how the assignment rules apply to each activity.':'Compare perspectives, find common ground, and write one shared AI agreement — together.'}</p></div><div className="hero-art" aria-hidden="true"><div className="art-circle circle-one"><Check size={26}/></div><div className="art-circle circle-two"><Scale size={34}/></div><div className="art-circle circle-three"><Users size={24}/></div></div></div>
     {sharing&&!sharedMode ? <SessionPanel client={shared.client} onCancel={()=>setSharing(false)} onOpened={openShared}/> : sharedMode&&!project ? <section className="panel workspace-panel"><p role="status">{shared.status==='expired'?(shared.error||'This shared project is no longer available.')+' Choose “Leave shared project” to continue on this device.':shared.status==='offline'?`Cannot reach the server. Trying again…${shared.client.hasUnsavedEdits()?' Your unsaved edits are kept and are saved when the connection returns.':''}`:'Opening the shared project…'}</p></section> : !project ? <div className="setup-grid"><section className="panel setup-panel"><SectionHeading eyebrow="STEP 01 / 04" title="Create your project" subtitle="Start with a project name and two teammates. You can use example data for a quick demo."/><form onSubmit={e=>{e.preventDefault();if(!draft.name.trim()||!draft.memberA.trim()||!draft.memberB.trim())return;setProject({...createProject(draft.name,draft.memberA,draft.memberB),decisionMode:'ai',rules:''});setPage(0);notify('Project created')}}><label>Project name<input required maxLength={80} placeholder="e.g. Programming Group Assignment" value={draft.name} onChange={e=>setDraft({...draft,name:e.target.value})}/></label><div className="two-col"><label>First member<input required maxLength={40} value={draft.memberA} onChange={e=>setDraft({...draft,memberA:e.target.value})}/></label><label>Second member<input required maxLength={40} value={draft.memberB} onChange={e=>setDraft({...draft,memberB:e.target.value})}/></label></div><button className="primary-btn" type="submit">Create project <ArrowRight size={17}/></button></form></section><div className="aside-stack"><div className="panel demo-panel"><div className="round-icon"><WandSparkles size={22}/></div><h3>Just exploring?</h3><p>Load a sample with two students and a few different opinions. Perfect for showing how the app works.</p><button className="outline-btn" onClick={demo}>Try sample project <ArrowRight size={17}/></button></div><div className="panel hint-panel"><CircleHelp size={19}/><p><strong>Quick tip</strong><br/>Each member should make their choices independently, then compare and discuss.</p></div></div></div> : <>
     <div className="project-strip"><div className="project-avatar"><ClipboardList size={22}/></div><div className="project-ident"><span>{sharedMode?'SHARED PROJECT':'YOUR PROJECT'}</span><strong>{project.name}</strong><small>{project.members.join(' & ')}</small></div><div className="project-stats"><div><strong>{stats.total}</strong><small>Activities</small></div><div><strong>{stats.disagreements}</strong><small>Differences</small></div><div><strong>{stats.resolved}</strong><small>Decisions</small></div></div></div>{sharedMode&&<SharedNotices shared={shared}/>}
-    {page===0 && <section className="panel workspace-panel"><SectionHeading eyebrow="STEP 01 / 04" title="What are you working on?" subtitle="Review activities your teammates need to discuss. Add any that are specific to your project."/>{aiLed && <label>Assignment rules<textarea rows={5} maxLength={8000} value={project.rules} placeholder="Paste the simulated assignment’s AI-use rules here." readOnly={!canEditSetup} onChange={e=>setRules(e.target.value)}/><small>Changing the rules clears previous AI decisions.</small></label>}{!canEditSetup&&<p className="ai-disclosure">Only {project.members[0]} can change the assignment rules and activities.</p>}<div className="activities-list">{project.activities.map((a,i)=><div className="activity-line" key={a.id}><div className="activity-index">{String(i+1).padStart(2,'0')}</div><div><strong>{a.title}</strong><p>{a.description}</p></div>{canEditSetup&&<button aria-label={`Remove ${a.title}`} className="icon-button remove" onClick={()=>removeActivity(a.id)}><Trash2 size={17}/></button>}</div>)}</div>{canEditSetup&&<form className="add-row" onSubmit={e=>{e.preventDefault();addActivity(e.currentTarget.elements.newActivity.value);e.currentTarget.reset()}}><input aria-label="New activity" name="newActivity" placeholder="Add another activity (e.g. Data analysis)" maxLength={80}/><button className="outline-btn" type="submit"><Plus size={17}/> Add</button></form>}<div className="panel-footer"><span>Two members will review each activity.</span><button className="primary-btn" onClick={()=>navigate(1)}>Set preferences <ArrowRight size={17}/></button></div></section>}
+    {page===0 && <section className="panel workspace-panel"><SectionHeading eyebrow="STEP 01 / 04" title="What are you working on?" subtitle="Review activities your teammates need to discuss. Add any that are specific to your project."/>
+     {aiLed && <div className="rules-field">
+       <label htmlFor="assignment-rules">Assignment rules · Required for AI decisions</label>
+       <p id="rules-help">{canEditSetup
+         ? 'Paste the instructor’s AI policy. You can compare preferences without it. Changing the rules clears previous AI decisions.'
+         : `Only ${project.members[0]} can change the assignment rules and activities.`}</p>
+       <textarea id="assignment-rules" ref={rulesField} aria-describedby="rules-help rules-status"
+         rows={5} maxLength={8000} value={project.rules ?? ''} readOnly={!canEditSetup}
+         placeholder="Example: AI may explain errors but may not write code."
+         onChange={e => setRules(e.target.value)} />
+       <div className="rules-meta">
+         <strong id="rules-status" role="status" className={missingRules ? 'missing' : ''}>
+           {missingRules ? 'Rules missing · AI decisions and export unavailable' : 'Assignment rules provided'}
+         </strong>
+         <span>{project.rules?.length ?? 0} / 8,000</span>
+       </div>
+       {showWarning && <dialog ref={rulesDialog} className="rules-dialog" aria-labelledby="rules-title"
+         aria-describedby="rules-message" onCancel={() => setDestination(null)}>
+         <h3 id="rules-title">Assignment rules are missing</h3>
+         <p id="rules-message">You can enter and compare preferences. AI decisions and export will be unavailable until {canEditSetup ? 'you enter' : `${project.members[0]} enters`} the rules.</p>
+         <div>
+           <button className="primary-btn" onClick={() => {
+             rulesDialog.current.close();
+             setDestination(null);
+             rulesField.current.focus();
+           }}>{canEditSetup ? 'Add rules now' : 'Back to setup'}</button>
+           <button className="outline-btn" onClick={() => {
+             setDestination(null);
+             goToPage(destination);
+           }}>Continue anyway</button>
+         </div>
+       </dialog>}
+     </div>}
+     <div className="activities-list">{project.activities.map((a,i)=><div className="activity-line" key={a.id}><div className="activity-index">{String(i+1).padStart(2,'0')}</div><div><strong>{a.title}</strong><p>{a.description}</p></div>{canEditSetup&&<button aria-label={`Remove ${a.title}`} className="icon-button remove" onClick={()=>removeActivity(a.id)}><Trash2 size={17}/></button>}</div>)}</div>{canEditSetup&&<form className="add-row" onSubmit={e=>{e.preventDefault();addActivity(e.currentTarget.elements.newActivity.value);e.currentTarget.reset()}}><input aria-label="New activity" name="newActivity" placeholder="Add another activity (e.g. Data analysis)" maxLength={80}/><button className="outline-btn" type="submit"><Plus size={17}/> Add</button></form>}<div className="panel-footer"><span>Two members will review each activity.</span><button className="primary-btn" onClick={()=>navigate(1)}>Set preferences <ArrowRight size={17}/></button></div></section>}
     {page===1 && <section className="panel workspace-panel"><SectionHeading eyebrow="STEP 02 / 04" title="Share your perspective" subtitle="Select one teammate and record how comfortable they are using AI for each activity."/><div className="member-switch">{project.members.map((name,i)=><button key={i} disabled={sharedMode&&i!==shared.seat} onClick={()=>{setPerson(i);setActivity(0)}} className={viewer===i?'active':''}><span className="member-avatar">{name.slice(0,1).toUpperCase()}</span>{name}{sharedMode&&i===shared.seat&&' (you)'}<small>{Object.values(project.preferences[i]).filter(x=>x.category).length}/{project.activities.length} done</small></button>)}</div>{project.activities.length>0?<><div className="question-layout"><div className="activity-tabs">{project.activities.map((a,i)=><button key={a.id} className={activity===i?'active':''} onClick={()=>setActivity(i)}><span>{String(i+1).padStart(2,'0')}</span>{a.title}{project.preferences[viewer][a.id]?.category&&<CheckCircle2 size={15}/>}</button>)}</div><div className="question-box"><div className="question-top"><span>ACTIVITY {activity+1} OF {project.activities.length}</span><BookOpen size={19}/></div><h3>{project.activities[Math.min(activity,project.activities.length-1)]?.title}</h3><p className="question-desc">{project.activities[Math.min(activity,project.activities.length-1)]?.description}</p><div className="field-caption">HOW SHOULD AI BE USED?</div><ChoiceButtons value={project.preferences[viewer][project.activities[Math.min(activity,project.activities.length-1)].id]?.category} onChange={value=>setPref(viewer,project.activities[Math.min(activity,project.activities.length-1)].id,'category',value)}/><label className="reason-label">Reason or concern (optional)<textarea rows="3" maxLength={2000} placeholder="Explain why you chose this option…" value={project.preferences[viewer][project.activities[Math.min(activity,project.activities.length-1)].id]?.reason||''} onChange={e=>setPref(viewer,project.activities[Math.min(activity,project.activities.length-1)].id,'reason',e.target.value)}/></label><div className="question-footer"><button className="text-btn" onClick={()=>setActivity(Math.max(0,activity-1))} disabled={activity===0}><ArrowLeft size={17}/> Previous</button>{activity < project.activities.length-1 ? <button className="primary-btn" onClick={()=>setActivity(activity+1)}>Next activity <ArrowRight size={17}/></button> : <button className="primary-btn" onClick={()=>{if(viewer===0&&!sharedMode){setPerson(1);setActivity(0)}else navigate(2)}}>{viewer===0&&!sharedMode?'Switch to second member':'Compare choices'} <ArrowRight size={17}/></button>}</div></div></div></>:<div className="empty-message">Add activities in Project setup first.</div>}</section>}
     {page===2&&<section className="panel workspace-panel"><SectionHeading eyebrow="STEP 03 / 04" title="See where you stand" subtitle="Compare answers side by side. Different choices are highlighted for discussion."/><div className="comparison-summary"><div className="summary-icon"><Scale size={21}/></div><div><strong>{stats.disagreements} disagreement{stats.disagreements!==1?'s':''} found</strong><p>{stats.compared} out of {stats.total} activities have both answers.</p></div><button className="outline-btn" onClick={()=>navigate(1)}>Edit answers</button></div>{!aiLed&&<p className="ai-disclosure">Optional AI suggestions send the selected activity, choices and reasons to the configured AI provider. Review any draft together.</p>}{rulesNote&&<div className="shared-notices"><div className="shared-notice"><span>{rulesNote}</span></div></div>}<div className="table-scroll"><table className="compare-table"><thead><tr><th>Activity</th><th>{project.members[0]}</th><th>{project.members[1]}</th><th>Result</th></tr></thead><tbody>{rows.map(r=><tr key={r.activity.id}><td><strong>{r.activity.title}</strong></td><td><Chip value={r.a?.category}/>{r.a?.reason&&<p className="reason-preview">“{r.a.reason}”</p>}</td><td><Chip value={r.b?.category}/>{r.b?.reason&&<p className="reason-preview">“{r.b.reason}”</p>}</td><td>{!r.complete?<span className="result pending">Incomplete</span>:r.disagrees?<span className="result disagree"><AlertCircle size={14}/> Discuss</span>:<span className="result agree"><Check size={14}/> Aligned</span>}{!aiLed&&<button className="text-btn ai-trigger" disabled={!r.complete || suggestion?.loading} aria-label={`Get AI suggestions for ${r.activity.title}`} onClick={()=>recommend(r)}><Sparkles size={14}/> AI suggestions</button>}</td></tr>)}</tbody></table></div>{suggestionPanel}<div className="panel-footer"><span>{lockNote||(aiLed?'The model uses the assignment rules to decide each policy.':'Only your team can decide the final policy.')}</span><button className="primary-btn" disabled={!allCompared} onClick={()=>navigate(3)}>{nextLabel} <ArrowRight size={17}/></button></div></section>}
     {page===3&&aiLed&&<DecisionBoard project={project} rows={rows} setProject={setProject} editRules={()=>navigate(0)} download={sharedMode?exportShared:download} {...(sharedMode?{requestDecision:shared.client.requestDecision,pendingId:shared.snapshot?.pendingDecision,errors:shared.snapshot?.decisionErrors,rulesNote}:{})}/>}

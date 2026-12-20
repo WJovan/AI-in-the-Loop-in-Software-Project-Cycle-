@@ -11,6 +11,10 @@ export default function DecisionBoard({ project, rows, setProject, download, edi
   const shared = typeof requestDecision === 'function';
   // The activity being decided: asked for on this page or, in a shared project, by either member.
   const busy = pending || (shared && pendingId) || '';
+  const missing = rows.filter(row => !row.final);
+  const completed = rows.length - missing.length;
+  const canExport = rows.length > 0 && missing.length === 0;
+
   async function decide(row) {
     if (busy) return;
     const id = row.activity.id;
@@ -69,6 +73,18 @@ export default function DecisionBoard({ project, rows, setProject, download, edi
         </button>}
       </article>;
     })}</div>
-    <button className="primary-btn" disabled={!rows.length || rows.some(row => !row.final)} onClick={download}>Export .txt</button>
+    <div className="panel-footer">
+      <div id="export-status" role="status" aria-atomic="true" style={{ overflowWrap: 'anywhere' }}>
+        {rows.length > 0 && <>
+          <strong>{completed} of {rows.length} AI decisions complete</strong>
+          <progress aria-label="AI decisions completed" value={completed} max={rows.length}
+            style={{ display: 'block', width: '100%', margin: '6px 0', accentColor: '#6759d6' }} />
+        </>}
+        <p>{!rows.length ? 'Add an activity in Project setup to start.'
+          : canExport ? 'Ready to export.'
+          : `To export, get AI decisions for ${missing.map(row => row.activity.title).join(', ')}.`}</p>
+      </div>
+      <button className="primary-btn" aria-describedby="export-status" disabled={!canExport} onClick={download}>Export .txt</button>
+    </div>
   </section>;
 }

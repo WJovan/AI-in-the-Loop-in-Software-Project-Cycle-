@@ -249,6 +249,7 @@ test('an answer changed in another tab first is shown as a conflict that the mem
   await other.settled();
 
   await a.nav('Preferences');
+  await a.click('Continue anyway');
   await a.click(a.tab('Writing code'));
   await a.click(a.container.querySelector('.question-box .choice.limited'));
   await waitFor(() => /Edit conflict/.test(a.status()), 'the conflict status');
@@ -277,6 +278,7 @@ test('leaving warns about edits that cannot be saved, and a member who cancels s
   await a.click('Start shared project');
   await waitFor(() => /Synced/.test(a.status()), 'the shared project');
   await a.nav('Preferences');
+  await a.click('Continue anyway');
 
   a.net.down = true;
   await a.click(a.container.querySelector('.question-box .choice.limited'));

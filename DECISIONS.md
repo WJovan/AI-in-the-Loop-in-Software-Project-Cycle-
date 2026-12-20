@@ -482,6 +482,15 @@ James approved the plan for this work on 2026-12-17. The plan included answering
 - src/sharedClientDecisions.test.js
 - src/sharedProjectDecisions.test.js
 
+## CP3 - Comparison filters and quick editing
+
+- Date: 2026-12-20
+- Tool: ChatGPT (Codex, GPT-6)
+- Request: Filter activities, summarize agreement, distinguish category differences and jump to the selected activity for editing.
+- Output: Compare UI in src/App.jsx, scoped styles in src/comparison.css and regression coverage in src/comparison.test.js.
+- Design choice: Kim selected all four features. Rates use completed pairs across the project. Major means Allowed versus Not Allowed, while Moderate covers differences involving Limited. These labels describe categories only. Human review is pending.
+- Gap: 280 tests and the production build passed in an isolated copy. A separate simulated two-client check covered live filter updates and edit permissions. No physical device study or user validation of the labels yet.
+
 ## CP3 - Cross-Device Shared Projects: Request Size Limit and Test on Two Devices
 
 - Date: 2026-12-19
@@ -524,6 +533,15 @@ James read the review, confirmed Claude Code's answer to it, ran the test on two
 - docs/CP3_CROSS_DEVICE_INTEGRATION.md
 - server/sessionHandler.js
 - server/sessionRequestSize.test.js
+
+## CP3 - Assignment rules in Project setup (F1, #29)
+
+- Date: 2026-12-20
+- Tool: ChatGPT (Codex, GPT-6)
+- Request: Explain the rules requirement early while allowing students to compare preferences without rules.
+- Output: Updated src/App.jsx and src/styles.css with a counter, status and a warning on leaving setup. Added src/assignmentRules.test.js and the acknowledgement step in eight existing scenarios.
+- Decision: Kim chose the flexible flow and approved the test updates. Only the project owner can change rules on shared projects. Existing assertions are preserved. Code review is pending.
+- Gap: A nonblank field does not establish that a policy is clear. The build and 280 automated tests passed on the isolated change. Session 2 still needs to check whether students understand the warning without help.
 
 ## CP3 - Cross-Device Shared Projects: Note About Missing Assignment Rules
 
@@ -568,11 +586,53 @@ James found the problem in his own test, asked for the cause, and asked for the 
 - src/styles.css
 - src/sharedProjectRules.test.js
 
+## CP3 - User Testing Report
+
+- Date: 2026-12-19
+- Contributor: James
+- AI tool/model: Claude Code with Claude Opus 5.5 (`claude-opus-5-5`)
+- Branch: `docs/user-testing-1`
+- Related PR: [#29](https://github.com/WJovan/AI-in-the-Loop-in-Software-Project-Cycle-/pull/29)
+- Report: `docs/CP3_USER_TESTING.md`
+
+### What we asked the AI to do
+
+We gave Claude Code the results of a user test held on 2026-12-19 with two students from outside the team, written in Chinese: the objectives, the participants, what the pair could and could not do without help, three findings and one limitation. We asked it to organize these results into a test report. On 2026-12-20 we added an estimated comparison with the same pair's earlier discussion without the app, three fewer exchanges and about 10% less collaboration time, and asked for it to be added to the report. We also answered Claude Code's questions about the test date, the version tested, the devices, the AI model, and how the comparison was obtained and should be read.
+
+### What the AI produced
+
+Claude Code organized these results into `docs/CP3_USER_TESTING.md`, laid out like the other CP3 reports. It compared the results with the four thresholds of the evaluation plan in `README.md`, numbered the problems and comments as findings F1 to F5, and listed limitations of the session that the results did not mention, such as the number of participants and the missing questionnaire. For F1, F2 and F5 it added how the tested version behaves, which it found by reading that version's code. For the comparison, it wrote the two readings we asked for: a more efficient discussion, or AI decisions replacing part of the discussion.
+
+### Human contribution and decisions
+
+We planned, ran and observed the session and supplied every result, finding and estimate in the report. In the current AI-led agreement workflow, members cannot directly edit AI decisions (F5). We left this limitation in place because there was too little time to change the workflow before the final presentation. We judged F1 to F4 minor and planned no changes for them. We also chose to report the comparison with both readings.
+
+### Gap between intention and output
+
+- The report is based on the results as we described them. No notes taken during the session, recordings or questionnaire answers were available to Claude Code.
+- Claude Code matched our wording to the app's labels, for example "AI suggestion" to "Get AI decision".
+- The descriptions of the app's behavior come from reading the code of the tested version after the session and were not checked with the participants.
+- The comparison is an estimate from one pair, and the discussion without the app came first.
+
+### Evidence
+
+- docs/CP3_USER_TESTING.md
+
+## CP3 - Export guidance (session 1, F2)
+
+- Date: 2026-12-20
+- Tool: ChatGPT (Codex, GPT-6)
+- Request: Address the unclear disabled TXT export reported in #29 in a separate PR.
+- Output: Codex added a live count, progress bar and missing activity names in src/DecisionBoard.jsx and render checks in src/exportProgress.test.js.
+- Review: Proposed for human review. The count and export condition use the same rows to avoid stale progress. A clarification result still counts as a result, without implying approval.
+- Gap: 280 automated tests and the production build passed in a temporary copy. Whether students can now export without help still needs session 2 observation.
+
 ## CP3 - A2 review worksheet and Session 2 protocol
 
 - Date: 2026-12-20
 - Tool: ChatGPT (Codex, GPT-6)
-- Request: Prepare an independent case review and external testing session, then publish the materials for review.
-- Output: docs/evaluation/A2-Evaluation.html and docs/CP3_USER_TESTING_SESSION_2.md. The worksheet uses the existing D01–D10 baseline and exports human observations separately from prior automated and AI judgments.
-- Choice: Kim authorized the preparation PR. D01–D10 were chosen provisionally because the repository provides full responses and a matching CSV template. The worksheet reads both clarity fields directly after a simulated check exposed a timing issue.
-- Gap: Checks used synthetic entries. No participant findings or human judgments are claimed. The assigned dataset and integrated build must be confirmed for the study.
+- Request: Prepare the Session 2 protocol and replace provisional CP2 cases in PR #35 with the ten CP3 cases held out of prompt refinement.
+- Output: docs/evaluation/A2-Evaluation.html and docs/CP3_USER_TESTING_SESSION_2.md. Session 2 covers seven tasks, help received, clarity and feedback. Earlier work corrected how the two clarity ratings are read.
+- Decision: Use U01–U10 from docs/evaluation/cp3/unseen-case-details.md. Include the student statement for U06. Exclude reference labels, prior judgments, model categories and scores from the distributed HTML. The reviewer submits classifications and reasons before the facilitator supplies only ID and Actual from unseen-evaluation-results.csv for a separate category assessment.
+- Verification: Matched all ten activities and IDs to the CSV and extracted the rules from the case details. Synthetic browser checks covered initial locking, exports, rejection of the full CSV, isolation from earlier review data, session notes and clarity ratings.
+- Limitations: The published responses are summaries. Only category judgments can be assessed from the supplied data. Browser storage and the lock cannot enforce procedural blinding. Human review and Session 2 remain pending.

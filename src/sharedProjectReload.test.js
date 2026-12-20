@@ -151,6 +151,7 @@ async function pair(t, server) {
 
 async function answer(page, answers) {
   await page.nav('Preferences');
+  if (page.button('Continue anyway')) await page.click('Continue anyway');
   for (const [title, category] of answers) {
     await page.click(page.tab(title));
     await page.click(page.choice(category));
@@ -188,6 +189,7 @@ test('answers given offline and the activity being answered survive a reload of 
 
   // The other member sees the answers that were given offline.
   await a.nav('Compare');
+  await a.click('Continue anyway');
   await waitFor(() => /Not Allowed/.test(chip(a, 'Debugging', 2)), "member B's answers on member A's Compare page");
   assert.match(chip(a, 'Debugging', 2), /“Only to explain errors”/);
   assert.match(chip(a, 'Writing code', 2), /Limited/);
@@ -206,7 +208,9 @@ test('the Compare page says how many activities each member still has to answer 
   const { a, b } = await pair(t, server);
   const lead = '“View AI decisions” becomes available once both members have answered every activity.';
   await a.nav('Compare');
+  await a.click('Continue anyway');
   await b.nav('Compare');
+  await b.click('Continue anyway');
   assert.equal(a.footer(), `${lead} You have 4 activities left, and Jamie has 4 activities left.`);
   assert.equal(b.footer(), `${lead} You have 4 activities left, and Alex has 4 activities left.`);
   assert.equal(a.button('View AI decisions').disabled, true);
@@ -235,6 +239,7 @@ test('a page showing an activity that was removed on another device moves to the
   const server = await startServer(t);
   const { a, b } = await pair(t, server);
   await b.nav('Preferences');
+  await b.click('Continue anyway');
   await b.click(b.tab('Final report'));
   assert.match(b.text(), /ACTIVITY 4 OF 4/);
 
@@ -254,6 +259,7 @@ test('a project saved only on this device keeps its usual Compare page note whil
   window.localStorage.setItem(STORE_KEY, JSON.stringify({ ...createProject('Project on this device', 'Lee', 'Kim'), decisionMode: 'ai', rules: '' }));
   const page = await openDevice(t, server, 'device-only');
   await page.nav('Compare');
+  await page.click('Continue anyway');
   assert.equal(page.footer(), 'The model uses the assignment rules to decide each policy.');
   assert.equal(page.button('View AI decisions').disabled, true);
 });

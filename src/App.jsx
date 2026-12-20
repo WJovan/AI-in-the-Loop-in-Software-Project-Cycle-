@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Plus, ArrowRight, ArrowLeft, Sparkles, Check, AlertCircle, Users, ClipboardList, Scale, FileCheck2, Download, RotateCcw, Trash2, ShieldCheck, WandSparkles, CircleHelp, CheckCircle2, Menu, X, BookOpen, LogOut, Link2 } from 'lucide-react';
 import { CATEGORIES, AI_REQUEST_TIMEOUT_MS, createProject, getComparison, prefillAlignedAgreement, getStats, getAgreementText, isValidProject, hasSavedAgreement } from './logic.js';
 
+import './comparison.css';
 import DecisionBoard from './DecisionBoard.jsx';
 import SessionPanel, { SharedNotices, SYNC_LABELS } from './SessionPanel.jsx';
 import { useSharedProject } from './useSharedProject.js';
@@ -14,6 +15,69 @@ const getSaved = () => { try { const raw = JSON.parse(localStorage.getItem(STORE
 function Chip({value, empty='Not selected'}) { return <span className={`chip ${value || 'empty'}`}>{value ? categoryText(value) : empty}</span>; }
 function SectionHeading({eyebrow,title,subtitle}) {return <div className="section-heading"><div className="eyebrow">{eyebrow}</div><h2>{title}</h2><p>{subtitle}</p></div>}
 function ChoiceButtons({value,onChange}) {return <div className="choices">{CATEGORIES.map(c=><button type="button" key={c.id} onClick={()=>onChange(c.id)} className={`choice ${c.id} ${value===c.id?'selected':''}`} aria-pressed={value===c.id}><span className="choice-dot"/>{c.label}{value===c.id&&<Check size={16}/>}</button>)}</div>}
+
+function ComparisonTable({ rows, stats, members, viewer, sharedMode, onEdit, onSuggest, loading }) {
+ const [filter, setFilter] = useState('all');
+ const { total, compared, disagreements } = stats;
+ const aligned = compared - disagreements;
+ const filters = [
+   ['all', 'All activities', total],
+   ['disagreements', 'Disagreements', disagreements],
+   ['aligned', 'Aligned', aligned],
+   ['incomplete', 'Incomplete', total - compared],
+ ];
+ const rate = count => (100 * count / compared).toFixed(1) + '%';
+ const status = row => !row.complete ? 'incomplete' : row.disagrees ? 'disagreements' : 'aligned';
+ const count = filters.find(([key]) => key === filter)[2];
+
+ return <>
+   <p className="comparison-rates" role="status">
+     {compared ? `Of the activities with both answers, ${rate(aligned)} agree and ${rate(disagreements)} disagree.`
+       : 'Agreement rates will appear once both members answer the same activity.'}
+   </p>
+   <div className="comparison-filters" role="group" aria-label="Filter activities">
+     {filters.map(([key, label, amount]) =>
+       <button key={key} type="button" aria-pressed={key === filter} onClick={() => setFilter(key)}>
+         {label} ({amount})
+       </button>)}
+   </div>
+   <p className="comparison-key">Major means Allowed versus Not Allowed. Moderate means one member chose Limited and the other chose a different option.</p>
+   {!count ? <p className="empty-message" role="status">
+     {total ? 'No activities match this filter.' : 'Add activities in Project setup first.'}
+   </p> : <div className="table-scroll">
+     <table className="compare-table">
+       <thead><tr><th>Activity</th><th>{members[0]}</th><th>{members[1]}</th><th>Result</th></tr></thead>
+       <tbody>{rows.map((row, index) => {
+         if (filter !== 'all' && status(row) !== filter) return null;
+         const { activity, a, b, complete, disagrees } = row;
+         const major = disagrees && a.category !== 'limited' && b.category !== 'limited';
+         return <tr key={activity.id}>
+           <td><strong>{activity.title}</strong>
+             <button type="button" className="text-btn edit-answer" onClick={() => onEdit(index)}
+               aria-label={`Edit ${members[viewer]}’s answer for ${activity.title}`}>
+               {sharedMode ? 'Edit my answer' : `Edit ${members[viewer]}’s answer`}
+             </button>
+           </td>
+           {[a, b].map((answer, seat) => <td key={seat}>
+             <Chip value={answer?.category}/>
+             {answer?.reason && <p className="reason-preview">“{answer.reason}”</p>}
+           </td>)}
+           <td>
+             {!complete ? <span className="result pending">Incomplete</span>
+               : disagrees ? <span className={`result disagree${major ? ' major' : ''}`}>
+                 <AlertCircle size={14}/> Discuss · {major ? 'Major' : 'Moderate'}
+               </span> : <span className="result agree"><Check size={14}/> Aligned</span>}
+             {onSuggest && <button className="text-btn ai-trigger" disabled={!complete || loading}
+               aria-label={`Get AI suggestions for ${activity.title}`} onClick={() => onSuggest(row)}>
+               <Sparkles size={14}/> AI suggestions
+             </button>}
+           </td>
+         </tr>;
+       })}</tbody>
+     </table>
+   </div>}
+ </>;
+}
 
 function SuggestionPanel({suggestion,onSkip,onRetry,onApply,canApply}) {
  const conditionsOnly=suggestion.conditionsOnly;
@@ -116,7 +180,12 @@ export default function App({sharedOptions}) {
     <div className="project-strip"><div className="project-avatar"><ClipboardList size={22}/></div><div className="project-ident"><span>{sharedMode?'SHARED PROJECT':'YOUR PROJECT'}</span><strong>{project.name}</strong><small>{project.members.join(' & ')}</small></div><div className="project-stats"><div><strong>{stats.total}</strong><small>Activities</small></div><div><strong>{stats.disagreements}</strong><small>Differences</small></div><div><strong>{stats.resolved}</strong><small>Decisions</small></div></div></div>{sharedMode&&<SharedNotices shared={shared}/>}
     {page===0 && <section className="panel workspace-panel"><SectionHeading eyebrow="STEP 01 / 04" title="What are you working on?" subtitle="Review activities your teammates need to discuss. Add any that are specific to your project."/>{aiLed && <label>Assignment rules<textarea rows={5} maxLength={8000} value={project.rules} placeholder="Paste the simulated assignment’s AI-use rules here." readOnly={!canEditSetup} onChange={e=>setRules(e.target.value)}/><small>Changing the rules clears previous AI decisions.</small></label>}{!canEditSetup&&<p className="ai-disclosure">Only {project.members[0]} can change the assignment rules and activities.</p>}<div className="activities-list">{project.activities.map((a,i)=><div className="activity-line" key={a.id}><div className="activity-index">{String(i+1).padStart(2,'0')}</div><div><strong>{a.title}</strong><p>{a.description}</p></div>{canEditSetup&&<button aria-label={`Remove ${a.title}`} className="icon-button remove" onClick={()=>removeActivity(a.id)}><Trash2 size={17}/></button>}</div>)}</div>{canEditSetup&&<form className="add-row" onSubmit={e=>{e.preventDefault();addActivity(e.currentTarget.elements.newActivity.value);e.currentTarget.reset()}}><input aria-label="New activity" name="newActivity" placeholder="Add another activity (e.g. Data analysis)" maxLength={80}/><button className="outline-btn" type="submit"><Plus size={17}/> Add</button></form>}<div className="panel-footer"><span>Two members will review each activity.</span><button className="primary-btn" onClick={()=>navigate(1)}>Set preferences <ArrowRight size={17}/></button></div></section>}
     {page===1 && <section className="panel workspace-panel"><SectionHeading eyebrow="STEP 02 / 04" title="Share your perspective" subtitle="Select one teammate and record how comfortable they are using AI for each activity."/><div className="member-switch">{project.members.map((name,i)=><button key={i} disabled={sharedMode&&i!==shared.seat} onClick={()=>{setPerson(i);setActivity(0)}} className={viewer===i?'active':''}><span className="member-avatar">{name.slice(0,1).toUpperCase()}</span>{name}{sharedMode&&i===shared.seat&&' (you)'}<small>{Object.values(project.preferences[i]).filter(x=>x.category).length}/{project.activities.length} done</small></button>)}</div>{project.activities.length>0?<><div className="question-layout"><div className="activity-tabs">{project.activities.map((a,i)=><button key={a.id} className={activity===i?'active':''} onClick={()=>setActivity(i)}><span>{String(i+1).padStart(2,'0')}</span>{a.title}{project.preferences[viewer][a.id]?.category&&<CheckCircle2 size={15}/>}</button>)}</div><div className="question-box"><div className="question-top"><span>ACTIVITY {activity+1} OF {project.activities.length}</span><BookOpen size={19}/></div><h3>{project.activities[Math.min(activity,project.activities.length-1)]?.title}</h3><p className="question-desc">{project.activities[Math.min(activity,project.activities.length-1)]?.description}</p><div className="field-caption">HOW SHOULD AI BE USED?</div><ChoiceButtons value={project.preferences[viewer][project.activities[Math.min(activity,project.activities.length-1)].id]?.category} onChange={value=>setPref(viewer,project.activities[Math.min(activity,project.activities.length-1)].id,'category',value)}/><label className="reason-label">Reason or concern (optional)<textarea rows="3" maxLength={2000} placeholder="Explain why you chose this option…" value={project.preferences[viewer][project.activities[Math.min(activity,project.activities.length-1)].id]?.reason||''} onChange={e=>setPref(viewer,project.activities[Math.min(activity,project.activities.length-1)].id,'reason',e.target.value)}/></label><div className="question-footer"><button className="text-btn" onClick={()=>setActivity(Math.max(0,activity-1))} disabled={activity===0}><ArrowLeft size={17}/> Previous</button>{activity < project.activities.length-1 ? <button className="primary-btn" onClick={()=>setActivity(activity+1)}>Next activity <ArrowRight size={17}/></button> : <button className="primary-btn" onClick={()=>{if(viewer===0&&!sharedMode){setPerson(1);setActivity(0)}else navigate(2)}}>{viewer===0&&!sharedMode?'Switch to second member':'Compare choices'} <ArrowRight size={17}/></button>}</div></div></div></>:<div className="empty-message">Add activities in Project setup first.</div>}</section>}
-    {page===2&&<section className="panel workspace-panel"><SectionHeading eyebrow="STEP 03 / 04" title="See where you stand" subtitle="Compare answers side by side. Different choices are highlighted for discussion."/><div className="comparison-summary"><div className="summary-icon"><Scale size={21}/></div><div><strong>{stats.disagreements} disagreement{stats.disagreements!==1?'s':''} found</strong><p>{stats.compared} out of {stats.total} activities have both answers.</p></div><button className="outline-btn" onClick={()=>navigate(1)}>Edit answers</button></div>{!aiLed&&<p className="ai-disclosure">Optional AI suggestions send the selected activity, choices and reasons to the configured AI provider. Review any draft together.</p>}{rulesNote&&<div className="shared-notices"><div className="shared-notice"><span>{rulesNote}</span></div></div>}<div className="table-scroll"><table className="compare-table"><thead><tr><th>Activity</th><th>{project.members[0]}</th><th>{project.members[1]}</th><th>Result</th></tr></thead><tbody>{rows.map(r=><tr key={r.activity.id}><td><strong>{r.activity.title}</strong></td><td><Chip value={r.a?.category}/>{r.a?.reason&&<p className="reason-preview">“{r.a.reason}”</p>}</td><td><Chip value={r.b?.category}/>{r.b?.reason&&<p className="reason-preview">“{r.b.reason}”</p>}</td><td>{!r.complete?<span className="result pending">Incomplete</span>:r.disagrees?<span className="result disagree"><AlertCircle size={14}/> Discuss</span>:<span className="result agree"><Check size={14}/> Aligned</span>}{!aiLed&&<button className="text-btn ai-trigger" disabled={!r.complete || suggestion?.loading} aria-label={`Get AI suggestions for ${r.activity.title}`} onClick={()=>recommend(r)}><Sparkles size={14}/> AI suggestions</button>}</td></tr>)}</tbody></table></div>{suggestionPanel}<div className="panel-footer"><span>{lockNote||(aiLed?'The model uses the assignment rules to decide each policy.':'Only your team can decide the final policy.')}</span><button className="primary-btn" disabled={!allCompared} onClick={()=>navigate(3)}>{nextLabel} <ArrowRight size={17}/></button></div></section>}
+    {page===2&&<section className="panel workspace-panel"><SectionHeading eyebrow="STEP 03 / 04" title="See where you stand" subtitle="Compare answers side by side. Different choices are highlighted for discussion."/><div className="comparison-summary"><div className="summary-icon"><Scale size={21}/></div><div><strong>{stats.disagreements} disagreement{stats.disagreements!==1?'s':''} found</strong><p>{stats.compared} out of {stats.total} activities have both answers.</p></div><button className="outline-btn" onClick={()=>navigate(1)}>Edit answers</button></div>{!aiLed&&<p className="ai-disclosure">Optional AI suggestions send the selected activity, choices and reasons to the configured AI provider. Review any draft together.</p>}{rulesNote&&<div className="shared-notices"><div className="shared-notice"><span>{rulesNote}</span></div></div>}
+     <ComparisonTable rows={rows} stats={stats} members={project.members}
+       viewer={viewer} sharedMode={sharedMode}
+       onEdit={index => { setActivity(index); navigate(1); }}
+       onSuggest={aiLed ? null : recommend} loading={suggestion?.loading} />
+     {suggestionPanel}<div className="panel-footer"><span>{lockNote||(aiLed?'The model uses the assignment rules to decide each policy.':'Only your team can decide the final policy.')}</span><button className="primary-btn" disabled={!allCompared} onClick={()=>navigate(3)}>{nextLabel} <ArrowRight size={17}/></button></div></section>}
     {page===3&&aiLed&&<DecisionBoard project={project} rows={rows} setProject={setProject} editRules={()=>navigate(0)} download={sharedMode?exportShared:download} {...(sharedMode?{requestDecision:shared.client.requestDecision,pendingId:shared.snapshot?.pendingDecision,errors:shared.snapshot?.decisionErrors,rulesNote}:{})}/>}
     {page===3&&!aiLed&&<section className="panel workspace-panel"><SectionHeading eyebrow="STEP 04 / 04" title="Make it official" subtitle="Discuss every activity and record the final decision. These decisions are made by people, not AI."/><div className="agreement-note"><ShieldCheck size={19}/><span>Talk through each difference before making a final decision. A saved choice does not imply both people have approved it. Optional AI suggestions send the activity, both perspectives and this proposed policy/condition to the configured AI provider.</span></div><div className="agreements">{rows.map((r,i)=><article className="agreement-card" key={r.activity.id}><div className="agreement-heading"><div><span>ACTIVITY {String(i+1).padStart(2,'0')}</span><h3>{r.activity.title}</h3></div>{r.disagrees?<span className="result disagree"><AlertCircle size={14}/> Different views</span>:r.complete?<span className="result agree"><Check size={14}/> Same view</span>:<span className="result pending">Not compared</span>}</div><div className="previous-choices"><span>{project.members[0]}: <Chip value={r.a?.category}/></span><span>{project.members[1]}: <Chip value={r.b?.category}/></span></div><div className="field-caption">AGREED AI POLICY</div><ChoiceButtons value={r.final?.category} onChange={value=>setFinal(r.activity.id,'category',value)}/><label className="reason-label">Conditions or restrictions<input placeholder="e.g. All AI-generated content must be reviewed" value={r.final?.condition||''} maxLength={500} onChange={e=>setFinal(r.activity.id,'condition',e.target.value)}/></label><button className="text-btn ai-trigger" disabled={!r.complete || !r.final?.category || suggestion?.loading} aria-label={`Get AI condition suggestions for ${r.activity.title}`} onClick={()=>recommend(r,true)}><Sparkles size={14}/> AI suggestions</button>{!r.final?.category&&<p className="ai-disclosure">Choose an AI policy before requesting conditions.</p>}{suggestion?.conditionsOnly&&suggestion.id===r.activity.id&&suggestionPanel}</article>)}</div><div className="download-panel"><div className="round-icon"><FileCheck2 size={23}/></div><div><strong>{stats.resolved} of {stats.total} policies recorded</strong><p>{allDecided?'All activities have a proposed final decision. Confirm them together before using the agreement.':'Finish the final decisions to prepare your agreement.'}</p></div><button className="primary-btn" disabled={!allDecided} onClick={download}><Download size={17}/> Export .txt</button></div></section>}
     <div className="footer-note">Made for Group 09 · CSIC30216 · Prototype v0.1 <span>{sharedMode?'Shared project kept in the server’s memory until the server stops':'Project saved only in this browser'}</span></div>

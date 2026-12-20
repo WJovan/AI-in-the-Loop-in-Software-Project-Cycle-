@@ -525,6 +525,15 @@ James read the review, confirmed Claude Code's answer to it, ran the test on two
 - server/sessionHandler.js
 - server/sessionRequestSize.test.js
 
+## CP3 - Assignment rules in Project setup (F1, #29)
+
+- Date: 2026-12-20
+- Tool: ChatGPT (Codex, GPT-6)
+- Request: Explain the rules requirement early while allowing students to compare preferences without rules.
+- Output: Updated src/App.jsx and src/styles.css with a counter, status and a warning on leaving setup. Added src/assignmentRules.test.js and the acknowledgement step in eight existing scenarios.
+- Decision: Kim chose the flexible flow and approved the test updates. Only the project owner can change rules on shared projects. Existing assertions are preserved. Code review is pending.
+- Gap: A nonblank field does not establish that a policy is clear. The build and 280 automated tests passed on the isolated change. Session 2 still needs to check whether students understand the warning without help.
+
 ## CP3 - Cross-Device Shared Projects: Note About Missing Assignment Rules
 
 - Date: 2026-12-19

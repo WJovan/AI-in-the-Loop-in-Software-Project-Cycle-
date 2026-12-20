@@ -152,6 +152,7 @@ async function pair(t, server) {
 
 async function answer(page, answers) {
   await page.nav('Preferences');
+  await page.click('Continue anyway');
   for (const [title, category] of answers) {
     await page.click(page.tab(title));
     await page.click(page.choice(category));
@@ -209,6 +210,7 @@ test('a project saved only on this device keeps its own note about missing rules
   const server = await startServer(t);
   const page = await openDevice(t, server, 'device-only');
   await page.nav('Compare');
+  await page.click('Continue anyway');
   assert.deepEqual(notes(page), []);
   await page.nav('Agreement');
   assert.deepEqual(notes(page), []);

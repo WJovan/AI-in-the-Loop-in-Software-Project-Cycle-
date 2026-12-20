@@ -1,3 +1,4 @@
+import { MAX_REVIEWS, validChallenge, reviewInput, reviewedDecision } from '../src/challenge.js';
 import { stopBatch } from '../src/decisionBatch.js';
 import { createHash, randomBytes as cryptoRandomBytes, timingSafeEqual } from 'node:crypto';
 import { CATEGORIES, createProject } from '../src/logic.js';
@@ -307,8 +308,20 @@ export function createSessionStore({ now = Date.now, randomBytes = cryptoRandomB
     // Marks one activity as being decided and returns the exact model input from the server copy.
     // job is null when the same activity and inputs are already being decided, and, with
     // onlyIfMissing, when the activity already has a decision for its current inputs.
-    startDecision(sessionId, token, activityId, { onlyIfMissing = false } = {}) {
+    startDecision(sessionId, token, activityId, { onlyIfMissing = false, challenge, revision } = {}) {
       const { room, seat } = authorize(sessionId, token);
+      if (challenge !== undefined) {
+        const current = room.project.agreement[requireActivity(room, activityId)];
+        if (!validChallenge(challenge)) throw new SessionError(400, 'Choose a reason and explain the objection.');
+        if (!current || revision !== room.revision || room.pending || room.batch) {
+          throw new SessionError(409, 'The project changed or is busy. Review the current decision before trying again.');
+        }
+        if (current.history?.length >= MAX_REVIEWS) throw new SessionError(409, 'Review limit reached. Ask the instructor.');
+        const job = begin(room, activityId, false);
+        job.input.review = reviewInput(current, challenge);
+        job.seat = seat;
+        return { snapshot: snapshot(room, seat), job };
+      }
       const job = begin(room, activityId, onlyIfMissing);
       return { snapshot: snapshot(room, seat), job };
     },
@@ -357,8 +370,12 @@ export function createSessionStore({ now = Date.now, randomBytes = cryptoRandomB
         room.batch = null;
         return false;
       }
-      if (outcome?.status === 200) room.project.agreement[job.activityId] = outcome.data;
-      else room.decisionErrors[job.activityId] = typeof outcome?.data?.error === 'string' ? outcome.data.error : 'Could not retrieve a decision. Please retry.';
+      if (outcome?.status === 200) {
+        const results = room.project.agreement;
+        results[job.activityId] = job.input.review
+          ? reviewedDecision(results[job.activityId], { ...job.input.review, seat: job.seat }, outcome.data)
+          : outcome.data;
+      } else room.decisionErrors[job.activityId] = typeof outcome?.data?.error === 'string' ? outcome.data.error : 'Could not retrieve a decision. Please retry.';
       return true;
     },
   };

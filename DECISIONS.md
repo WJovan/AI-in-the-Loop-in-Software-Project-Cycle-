@@ -585,3 +585,12 @@ James found the problem in his own test, asked for the cause, and asked for the 
 - Output: DecisionBoard and sharedClient controls, a shared stopping policy, a session batch route, server queue and local and server regression tests. Individual prompts and decision validation are unchanged.
 - Choice: Kim selected sequential processing for simplicity. The local board owns its queue. A shared run belongs to the server so either member can stop it and closing one tab does not cancel it. Stop lets the current activity finish. Editing shared inputs clears the queue and invalidates affected decisions.
 - Gap: 284 tests passed on the export-progress branch with this change, 286 with the other pending changes. Both production builds passed. Two additional simulated two-client checks passed. No live AI calls, physical-device testing or human code review yet.
+
+## CP3 - Decision challenges (F5)
+
+- Date: 2026-12-20
+- Tool: ChatGPT (Codex, GPT-6)
+- Request: Implement Option B for a disputed AI interpretation, including evidence-based reconsideration, shared visibility, a two-review limit and history.
+- Output: Codex proposed the review form, decision history helpers, review-specific instructions in server/ai.js, shared session and client changes, documentation and tests. Initial instructions remain unchanged.
+- Choice: Kim selected AI re-evaluation. This version counts only completed reviews, keeps prior decisions on failure and exports the current interpretation without objections. Both-member approval is outside this change. Human code review is pending.
+- Gap: 288 automated tests passed with PR #33 as the base and 290 in the combined workspace. Both builds passed. A separate simulated two-client check confirmed shared history. Simulated provider outputs cannot establish the quality of live reviews. The local cap relies on browser state and histories reset when the underlying decision is invalidated.

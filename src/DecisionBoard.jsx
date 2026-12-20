@@ -1,3 +1,5 @@
+import Challenge from './Challenge.jsx';
+import { reviewInput, reviewedDecision } from './challenge.js';
 import React, { useEffect, useRef, useState } from 'react';
 import './decisionBatch.css';
 import { stopBatch } from './decisionBatch.js';
@@ -31,12 +33,12 @@ export default function DecisionBoard({ project, rows, setProject, download, edi
     run.current = null;
   }, [project.rules, project.activities, project.preferences]);
 
-  async function sendShared(id, command) {
+  async function sendShared(id, command, review) {
     setSending(true);
     setError('');
     if (id) setPending(id);
     try {
-      const result = await requestDecision(id, command);
+      const result = await requestDecision(id, command, review);
       if (!result.ok) setError(result.error);
     } catch {
       setError('Could not reach the shared project. Check the connection and try again.');
@@ -46,7 +48,7 @@ export default function DecisionBoard({ project, rows, setProject, download, edi
     }
   }
 
-  async function generateLocal(items, isBatch) {
+  async function generateLocal(items, isBatch, challenge) {
     const token = { controller: new AbortController(), stopping: false };
     run.current = token;
     setRunning(isBatch);
@@ -61,7 +63,8 @@ export default function DecisionBoard({ project, rows, setProject, download, edi
         setLocalErrors(previous => ({ ...previous, [id]: '' }));
         const response = await fetch('/api/decisions', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ rules: project.rules, activity: row.activity, preferences: [row.a, row.b] }),
+          body: JSON.stringify({ rules: project.rules, activity: row.activity, preferences: [row.a, row.b],
+            ...(challenge && { review: reviewInput(row.final, challenge) }) }),
           signal: AbortSignal.any([token.controller.signal, AbortSignal.timeout(AI_REQUEST_TIMEOUT_MS + 15000)]),
         });
         const data = await response.json();
@@ -74,8 +77,8 @@ export default function DecisionBoard({ project, rows, setProject, download, edi
         // Keep earlier results from this run, but never write into a changed or replaced project.
         setProject(current => current?.activities === project.activities &&
           current.preferences === project.preferences && current.rules === project.rules &&
-          (!isBatch || !current.agreement[id])
-          ? { ...current, agreement: { ...current.agreement, [id]: data } } : current);
+          (!challenge || current.agreement[id] === row.final) && (!isBatch || !current.agreement[id])
+          ? { ...current, agreement: { ...current.agreement, [id]: challenge ? reviewedDecision(row.final, challenge, data) : data } } : current);
       }
     } catch {
       if (!token.controller.signal.aborted) {
@@ -143,6 +146,11 @@ export default function DecisionBoard({ project, rows, setProject, download, edi
             <ul>{result.recommendations.map(step => <li key={step}>{step}</li>)}</ul>
           </div>}
         </> : null}
+        {result && <Challenge key={result.history?.length ?? 0} result={result} members={project.members}
+          shared={shared} pending={busy === row.activity.id} disabled={locked || !row.complete || !project.rules?.trim()}
+          onSubmit={challenge => shared
+            ? sendShared(row.activity.id, undefined, { challenge, revision })
+            : generateLocal([row], false, challenge)} />}
         {failed && <p role="alert">{failed}</p>}
         {(!result || (permitsAI(result.category) && !result.recommendations?.length)) && <button className="outline-btn" disabled={locked || !row.complete || !project.rules?.trim()} onClick={() => shared ? sendShared(row.activity.id) : generateLocal([row], false)}>
           {busy === row.activity.id ? 'Evaluating…' : result ? 'Refresh decision with recommendations' : 'Get AI decision'}
@@ -157,10 +165,10 @@ export default function DecisionBoard({ project, rows, setProject, download, edi
             style={{ display: 'block', width: '100%', margin: '6px 0', accentColor: '#6759d6' }} />
         </>}
         <p>{!rows.length ? 'Add an activity in Project setup to start.'
-          : canExport ? 'Ready to export.'
+          : canExport ? (locked ? 'Wait for the current request before exporting.' : 'Ready to export.')
           : `To export, get AI decisions for ${missing.map(row => row.activity.title).join(', ')}.`}</p>
       </div>
-      <button className="primary-btn" aria-describedby="export-status" disabled={!canExport} onClick={download}>Export .txt</button>
+      <button className="primary-btn" aria-describedby="export-status" disabled={!canExport || locked} onClick={download}>Export .txt</button>
     </div>
   </section>;
 }

@@ -666,7 +666,7 @@ export function createSharedClient({
     // { ok, error } once the server has accepted or refused the request. The decision reaches both
     // members by polling: snapshot.pendingDecision, then project.agreement or snapshot.decisionErrors.
     // A batch command uses the same acknowledgement and polling path. Stop never waits on edits.
-    async requestDecision(activityId, batch) {
+    async requestDecision(activityId, batch, review) {
       if (!canEdit()) return { ok: false, error: 'Open or join a shared project first.' };
       if (!batch && !activityExists(snapshot.project, activityId)) return { ok: false, error: 'This activity no longer exists. It may have been removed on another device.' };
       if (batch?.action !== 'stop') {
@@ -675,7 +675,7 @@ export function createSharedClient({
       }
       const current = session;
       const path = batch ? 'batch' : `decisions/${encodeURIComponent(activityId)}`;
-      const { status, data } = await track(request('POST', `${sessionPath()}/${path}`, { body: batch ?? {}, token: current.token }));
+      const { status, data } = await track(request('POST', `${sessionPath()}/${path}`, { body: batch ?? review ?? {}, token: current.token }));
       if (session !== current) return { ok: false, error: LEFT_ERROR };
       let result = { ok: true };
       if (status === 202) {

@@ -1,3 +1,4 @@
+import { stopBatch } from '../src/decisionBatch.js';
 import { createHash, randomBytes as cryptoRandomBytes, timingSafeEqual } from 'node:crypto';
 import { CATEGORIES, createProject } from '../src/logic.js';
 
@@ -107,6 +108,7 @@ export function createSessionStore({ now = Date.now, randomBytes = cryptoRandomB
       invite: seat === 0 && !room.seats[1] && room.invite ? { code: formatCode(room.invite.code), expiresAt: new Date(room.invite.expiresAt).toISOString() } : null,
       project: structuredClone(room.project),
       fieldRevisions: { ...room.fieldRevisions },
+      decisionBatch: room.batch ? { id: room.batch.id, remaining: room.batch.ids.length } : null,
       pendingDecision: room.pending?.activityId ?? null,
       decisionErrors: { ...room.decisionErrors },
     };
@@ -196,6 +198,42 @@ export function createSessionStore({ now = Date.now, randomBytes = cryptoRandomB
     },
   };
 
+  function begin(room, activityId, onlyIfMissing) {
+    const id = requireActivity(room, activityId);
+    // Any change to the inputs deletes the decision (see invalidate), so a stored one is current.
+    if (onlyIfMissing && room.project.agreement[id]) return null;
+    if (!room.project.rules.trim()) throw new SessionError(400, 'Enter the assignment rules in Project setup to request a decision.');
+    const preferences = room.project.preferences.map(p => p[id]);
+    if (!preferences.every(p => categoryIds.includes(p?.category))) throw new SessionError(400, 'Both members need to choose a policy for this activity first.');
+    if (room.pending && now() - room.pending.startedAt > config.decisionStaleMs) {
+      room.batch = null;
+      room.pending.controller.abort();
+      room.pending = null;
+    }
+    const inputRevision = room.inputRevisions[id];
+    if (room.pending) {
+      if (room.pending.activityId === id && room.pending.inputRevision === inputRevision) return null;
+      throw new SessionError(409, 'Another AI decision is in progress. Try again when it finishes.');
+    }
+    const controller = new AbortController();
+    room.pending = { activityId: id, inputRevision, controller, startedAt: now() };
+    delete room.decisionErrors[id];
+    room.revision++;
+    const activity = room.project.activities.find(a => a.id === id);
+    const job = {
+      sessionId: room.id,
+      activityId: id,
+      inputRevision,
+      signal: controller.signal,
+      input: {
+        rules: room.project.rules,
+        activity: { title: activity.title, description: activity.description || '' },
+        preferences: preferences.map(p => ({ category: p.category, reason: p.reason || '' })),
+      },
+    };
+    return job;
+  }
+
   return {
     create({ name, members } = {}) {
       sweep();
@@ -259,7 +297,10 @@ export function createSessionStore({ now = Date.now, randomBytes = cryptoRandomB
       if (!op || typeof op !== 'object' || Array.isArray(op)) throw new SessionError(400, 'Send one change at a time.');
       const operation = Object.hasOwn(operations, op.type) ? operations[op.type] : null;
       if (!operation) throw new SessionError(400, 'This change is not supported.');
-      if (operation(room, seat, op)) room.revision++;
+      if (operation(room, seat, op)) {
+        room.batch = null;
+        room.revision++;
+      }
       return snapshot(room, seat);
     },
 
@@ -268,38 +309,41 @@ export function createSessionStore({ now = Date.now, randomBytes = cryptoRandomB
     // onlyIfMissing, when the activity already has a decision for its current inputs.
     startDecision(sessionId, token, activityId, { onlyIfMissing = false } = {}) {
       const { room, seat } = authorize(sessionId, token);
-      const id = requireActivity(room, activityId);
-      // Any change to the inputs deletes the decision (see invalidate), so a stored one is current.
-      if (onlyIfMissing && room.project.agreement[id]) return { snapshot: snapshot(room, seat), job: null };
-      if (!room.project.rules.trim()) throw new SessionError(400, 'Enter the assignment rules in Project setup to request a decision.');
-      const preferences = room.project.preferences.map(p => p[id]);
-      if (!preferences.every(p => categoryIds.includes(p?.category))) throw new SessionError(400, 'Both members need to choose a policy for this activity first.');
-      if (room.pending && now() - room.pending.startedAt > config.decisionStaleMs) {
-        room.pending.controller.abort();
-        room.pending = null;
-      }
-      const inputRevision = room.inputRevisions[id];
-      if (room.pending) {
-        if (room.pending.activityId === id && room.pending.inputRevision === inputRevision) return { snapshot: snapshot(room, seat), job: null };
-        throw new SessionError(409, 'Another AI decision is in progress. Try again when it finishes.');
-      }
-      const controller = new AbortController();
-      room.pending = { activityId: id, inputRevision, controller, startedAt: now() };
-      delete room.decisionErrors[id];
-      room.revision++;
-      const activity = room.project.activities.find(a => a.id === id);
-      const job = {
-        sessionId: room.id,
-        activityId: id,
-        inputRevision,
-        signal: controller.signal,
-        input: {
-          rules: room.project.rules,
-          activity: { title: activity.title, description: activity.description || '' },
-          preferences: preferences.map(p => ({ category: p.category, reason: p.reason || '' })),
-        },
-      };
+      const job = begin(room, activityId, onlyIfMissing);
       return { snapshot: snapshot(room, seat), job };
+    },
+
+    changeBatch(sessionId, token, { action, revision, batchId }) {
+      const { room, seat } = authorize(sessionId, token);
+      if (action === 'stop') {
+        if (!room.batch || batchId !== room.batch.id) throw new SessionError(409, 'This run has already ended.');
+        room.batch = null;
+        room.revision++;
+        return { snapshot: snapshot(room, seat) };
+      }
+      if (!['all', 'retry'].includes(action)) throw new SessionError(400, 'Unknown batch action.');
+      if (room.pending || revision !== room.revision) {
+        throw new SessionError(409, 'The project changed or a decision is in progress. Review the latest results and try again.');
+      }
+      const { activities, preferences, agreement } = room.project;
+      const ids = activities.map(a => a.id).filter(id => !agreement[id]
+        && preferences.every(member => member[id]?.category)
+        && (action === 'all' || room.decisionErrors[id]));
+      if (!ids.length) throw new SessionError(400, 'No eligible activities remain.');
+      const job = begin(room, ids.shift(), true);
+      room.batch = { id: room.revision, ids };
+      return { snapshot: snapshot(room, seat), job };
+    },
+
+    // Called synchronously after a saved result. Stopping a run leaves its current job intact.
+    nextInBatch(job, outcome) {
+      const room = rooms.get(job.sessionId);
+      if (!room?.batch) return null;
+      if (!room.batch.ids.length || stopBatch(outcome.status, outcome.data)) {
+        room.batch = null;
+        return null;
+      }
+      return begin(room, room.batch.ids.shift(), true);
     },
 
     // outcome is the AI result as { status, data }, or { cancelled: true }.
@@ -309,7 +353,10 @@ export function createSessionStore({ now = Date.now, randomBytes = cryptoRandomB
       if (!room || room.pending?.controller.signal !== job.signal) return false;
       room.pending = null;
       room.revision++;
-      if (outcome?.cancelled || room.inputRevisions[job.activityId] !== job.inputRevision) return false;
+      if (outcome?.cancelled || room.inputRevisions[job.activityId] !== job.inputRevision) {
+        room.batch = null;
+        return false;
+      }
       if (outcome?.status === 200) room.project.agreement[job.activityId] = outcome.data;
       else room.decisionErrors[job.activityId] = typeof outcome?.data?.error === 'string' ? outcome.data.error : 'Could not retrieve a decision. Please retry.';
       return true;

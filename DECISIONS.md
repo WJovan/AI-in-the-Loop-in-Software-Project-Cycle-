@@ -576,3 +576,12 @@ James found the problem in his own test, asked for the cause, and asked for the 
 - Output: Codex added a live count, progress bar and missing activity names in src/DecisionBoard.jsx and render checks in src/exportProgress.test.js.
 - Review: Proposed for human review. The count and export condition use the same rows to avoid stale progress. A clarification result still counts as a result, without implying approval.
 - Gap: 280 automated tests and the production build passed in a temporary copy. Whether students can now export without help still needs session 2 observation.
+
+## CP3 - Sequential AI decisions
+
+- Date: 2026-12-20
+- Tool: ChatGPT (Codex, GPT-6)
+- Request: Generate outstanding decisions sequentially with a request estimate, stopping, selective retry and protection against competing runs.
+- Output: DecisionBoard and sharedClient controls, a shared stopping policy, a session batch route, server queue and local and server regression tests. Individual prompts and decision validation are unchanged.
+- Choice: Kim selected sequential processing for simplicity. The local board owns its queue. A shared run belongs to the server so either member can stop it and closing one tab does not cancel it. Stop lets the current activity finish. Editing shared inputs clears the queue and invalidates affected decisions.
+- Gap: 284 tests passed on the export-progress branch with this change, 286 with the other pending changes. Both production builds passed. Two additional simulated two-client checks passed. No live AI calls, physical-device testing or human code review yet.

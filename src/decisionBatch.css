@@ -1,0 +1,9 @@
+.decision-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+  margin-top: 1rem;
+}
+.decision-actions button { white-space: normal; }
+.decision-actions p { color: #475569; overflow-wrap: anywhere; }

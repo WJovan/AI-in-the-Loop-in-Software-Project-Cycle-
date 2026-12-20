@@ -665,13 +665,17 @@ export function createSharedClient({
     // from its own copy of the project, so this member's pending edits are saved first. Resolves
     // { ok, error } once the server has accepted or refused the request. The decision reaches both
     // members by polling: snapshot.pendingDecision, then project.agreement or snapshot.decisionErrors.
-    async requestDecision(activityId) {
+    // A batch command uses the same acknowledgement and polling path. Stop never waits on edits.
+    async requestDecision(activityId, batch) {
       if (!canEdit()) return { ok: false, error: 'Open or join a shared project first.' };
-      if (!activityExists(snapshot.project, activityId)) return { ok: false, error: 'This activity no longer exists. It may have been removed on another device.' };
-      const problem = await saveFirst();
-      if (problem) return { ok: false, error: problem };
+      if (!batch && !activityExists(snapshot.project, activityId)) return { ok: false, error: 'This activity no longer exists. It may have been removed on another device.' };
+      if (batch?.action !== 'stop') {
+        const problem = await saveFirst();
+        if (problem) return { ok: false, error: problem };
+      }
       const current = session;
-      const { status, data } = await track(request('POST', `${sessionPath()}/decisions/${encodeURIComponent(activityId)}`, { body: {}, token: current.token }));
+      const path = batch ? 'batch' : `decisions/${encodeURIComponent(activityId)}`;
+      const { status, data } = await track(request('POST', `${sessionPath()}/${path}`, { body: batch ?? {}, token: current.token }));
       if (session !== current) return { ok: false, error: LEFT_ERROR };
       let result = { ok: true };
       if (status === 202) {

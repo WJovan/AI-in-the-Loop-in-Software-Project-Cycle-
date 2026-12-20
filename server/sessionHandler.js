@@ -1,6 +1,6 @@
 import { SessionError } from './sessions.js';
 
-const ROUTE_METHODS = { create: ['POST'], join: ['POST'], session: ['GET', 'PATCH'], decision: ['POST'] };
+const ROUTE_METHODS = { create: ['POST'], join: ['POST'], session: ['GET', 'PATCH'], decision: ['POST'], batch: ['POST'] };
 // Logged in place of the real path, which contains the project's ID.
 const DECISION_ENDPOINT = '/api/sessions/:id/decisions/:activityId';
 
@@ -54,9 +54,11 @@ export function createSessionHandler({ store, ai = null, maxBodyBytes = 16384, m
       outcome = { status: 502, data: { error: 'AI could not produce a valid suggestion. Please try again.' } };
     }
     const saved = store.finishDecision(job, outcome);
+    const nextJob = saved && store.nextInBatch(job, outcome);
     const durationMs = Date.now() - startedAt;
     if (outcome?.cancelled) logger.info('[AI cancelled]', { endpoint: DECISION_ENDPOINT, provider: ai.provider, reason: 'project_changed', durationMs });
     else logger.info('[AI result]', { endpoint: DECISION_ENDPOINT, provider: ai.provider || 'unconfigured', status: outcome?.status, saved, durationMs });
+    if (nextJob) await runDecision(nextJob);
   }
 
   return async (req, res, next) => {
@@ -66,6 +68,7 @@ export function createSessionHandler({ store, ai = null, maxBodyBytes = 16384, m
     if (parts[0] !== 'api' || parts[1] !== 'sessions') return next();
     const route = parts.length === 2 ? 'create'
       : parts.length === 3 ? (parts[2] === 'join' ? 'join' : 'session')
+      : parts.length === 4 && parts[3] === 'batch' ? 'batch'
       : parts.length === 5 && parts[3] === 'decisions' ? 'decision' : null;
     if (!route) return send(res, 404, { error: 'This shared project address does not exist.' });
     const methods = ROUTE_METHODS[route];
@@ -87,16 +90,19 @@ export function createSessionHandler({ store, ai = null, maxBodyBytes = 16384, m
         const body = await readJson(req, maxEditBytes);
         return send(res, 200, store.apply(parts[2], token, body.op));
       }
+      // POST /api/sessions/:id/batch starts or stops the shared queue.
       // POST /api/sessions/:id/decisions/:activityId asks for one activity's AI decision; either
       // member may ask. The 202 reply shows the decision as pending; a request for an activity
       // that is already being decided, or already has a decision, starts nothing new.
-      if (route === 'decision') {
+      if (route === 'decision' || route === 'batch') {
         const token = bearerToken(req);
-        await readJson(req, maxBodyBytes);
+        const body = await readJson(req, maxBodyBytes);
         if (!ai) throw new SessionError(503, 'AI decisions are not available on this server.');
         let activityId;
-        try { activityId = decodeURIComponent(parts[4]); } catch { activityId = null; }
-        const { snapshot, job } = store.startDecision(parts[2], token, activityId, { onlyIfMissing: true });
+        try { if (route === 'decision') activityId = decodeURIComponent(parts[4]); } catch { activityId = null; }
+        const { snapshot, job } = route === 'batch'
+          ? store.changeBatch(parts[2], token, body)
+          : store.startDecision(parts[2], token, activityId, { onlyIfMissing: true });
         send(res, 202, snapshot);
         if (job) runDecision(job).catch(error => logger.error('[sessions] Unexpected AI error', error?.message));
         return;

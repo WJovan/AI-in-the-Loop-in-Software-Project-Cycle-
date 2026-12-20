@@ -102,7 +102,7 @@ export function createSessionHandler({ store, ai = null, maxBodyBytes = 16384, m
         try { if (route === 'decision') activityId = decodeURIComponent(parts[4]); } catch { activityId = null; }
         const { snapshot, job } = route === 'batch'
           ? store.changeBatch(parts[2], token, body)
-          : store.startDecision(parts[2], token, activityId, { onlyIfMissing: true });
+          : store.startDecision(parts[2], token, activityId, { onlyIfMissing: true, challenge: body.challenge, revision: body.revision });
         send(res, 202, snapshot);
         if (job) runDecision(job).catch(error => logger.error('[sessions] Unexpected AI error', error?.message));
         return;

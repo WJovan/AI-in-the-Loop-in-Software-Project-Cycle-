@@ -1,0 +1,25 @@
+.challenge {
+  margin-top: 1rem;
+  border-top: 1px solid #e9ebf3;
+  padding-top: .5rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.challenge summary { cursor: pointer; font-weight: 700; color: #5143ac; padding: .5rem 0; }
+.challenge form, .review-version { display: grid; gap: .75rem; background: #f7f8fc; border-radius: .75rem; padding: 1rem; margin-bottom: .5rem; }
+.challenge label, .challenge p { font-size: .9375rem; color: #38445d; }
+.challenge select, .challenge textarea {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  padding: .6rem;
+  font: inherit;
+  font-weight: 400;
+  margin-top: .4rem;
+  border-radius: .5rem;
+  border: 1px solid #a6aec4;
+  background: white;
+}
+.challenge form > * { min-width: 0; }
+.challenge-buttons { display: flex; flex-wrap: wrap; gap: .6rem; }
+.challenge-buttons button { white-space: normal; }

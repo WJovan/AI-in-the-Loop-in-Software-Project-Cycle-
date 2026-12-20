@@ -2,7 +2,7 @@
 
 | Field | Record |
 |---|---|
-| Updated | 2026-12-18 |
+| Updated | 2026-12-20 |
 | Primary endpoint | POST /api/decisions |
 | Shared-project decisions | POST /api/sessions/:id/decisions/:activityId |
 | Primary runtime prompt | `decisionInstructions` in [server/ai.js](server/ai.js) |
@@ -39,6 +39,18 @@ The `/api/recommendations` endpoint provides optional discussion support for the
 Students explicitly adopt and review suggestions. Generating a legacy suggestion does not establish agreement or consent.
 
 ## 2. What the model is told
+
+### Reviewing a disputed decision
+
+The initial decision uses the original instructions. A challenge uses [reviewInstructions](docs/AI_SYSTEM_PROMPT.md#decision-challenges) and the current decision as additional context. The model may revise the answer, uphold it or request clarification. Students should check the cited rule. A revised result does not imply agreement.
+
+On one device, `POST /api/decisions` receives the additional `review` object. The UI limits successful reviews to two per activity version. This local limit depends on browser state. In a shared project the same activity endpoint used for the first decision accepts `challenge` (reason and objection) and the expected project `revision`. The server checks membership, derives the previous decision and member from the session, enforces the two-review limit across members and rejects stale or simultaneous reviews.
+
+The project stores completed challenges alongside the decision. Failed attempts preserve the previous result and do not consume a review. Edits that invalidate a decision also clear its history. TXT export includes the current interpretation and excludes the objection history.
+
+Automated tests use simulated outputs. The initial classification scores do not measure review accuracy. For separate human evaluation, try a missed permission, an unsupported request to relax a prohibition and an undefined restriction. Record the previous and reviewed category, supporting text and whether the explanation addresses the objection.
+
+### Initial decision
 
 The primary runtime instruction is `decisionInstructions` in `server/ai.js`.
 
@@ -123,7 +135,7 @@ Each request is independent and contains no previous conversation history.
 
 ### Shared-project decision input
 
-In a shared project, either member sends `POST /api/sessions/:id/decisions/:activityId`, where `:id` is the shared project's ID and `:activityId` the activity's ID, with an empty JSON object as the body. The member's token, a random secret that the server issues when the member creates or joins the shared project, goes in the `Authorization` header. The request names only the activity. The other shared-project routes are listed in Section 3 of [docs/CP3_CROSS_DEVICE_INTEGRATION.md](docs/CP3_CROSS_DEVICE_INTEGRATION.md).
+For an initial decision in a shared project, either member sends `POST /api/sessions/:id/decisions/:activityId`, where `:id` is the shared project's ID and `:activityId` the activity's ID, with an empty JSON object as the body. The member's token, a random secret that the server issues when the member creates or joins the shared project, goes in the `Authorization` header. The request names only the activity. The other shared-project routes are listed in Section 3 of [docs/CP3_CROSS_DEVICE_INTEGRATION.md](docs/CP3_CROSS_DEVICE_INTEGRATION.md).
 
 The server first checks that the assignment rules are not empty and that both members have chosen a policy for the activity. It then builds the decision input from its own copy of the shared project: the assignment rules, the activity's title and description, and both members' policy choices and reasons. This is the same provider payload as above, without project names, member names, activity IDs, or tokens, and it passes the same input checks before any provider call.
 
@@ -173,7 +185,7 @@ The interface in [src/DecisionBoard.jsx](src/DecisionBoard.jsx) provides the fol
 In a shared project, the decision runs on the server instead of inside the request of the member who asked:
 
 - The server answers HTTP 202 at once with the shared project, in which `pendingDecision` names the activity being decided, and then calls the provider. Both members' pages learn the outcome by polling the shared project about once per second.
-- One decision runs at a time per shared project. A request for the activity already being decided, with the same inputs, starts no new provider call. A request for another activity is refused with HTTP 409 until the running decision ends, unless that decision has run for more than 2 minutes (see Section 6). A request for an activity that already has a decision starts nothing.
+- One decision runs at a time per shared project. A request for the activity already being decided, with the same inputs, starts no new provider call. A request for another activity is refused with HTTP 409 until the running decision ends, unless that decision has run for more than 2 minutes (see Section 6). An ordinary request skips an existing decision. Explicit challenges follow the review process below.
 - A successful result, including `needs_clarification`, is stored in the shared project's `agreement`, so both members see the same result. It is kept only in server memory, like the rest of the shared project, and is not written to either browser's local storage.
 - A failed decision stores its application error message (see Section 6) in the shared project's `decisionErrors`. Both members see the message on the activity's card until a new request for that activity starts or the activity's inputs change, and either member can request the decision again.
 - A result is stored only if the activity's inputs have not changed since the request started and the shared project still exists. The inputs are the assignment rules, the activity, and both members' choices and reasons.

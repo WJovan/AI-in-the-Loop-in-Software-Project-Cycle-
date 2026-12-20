@@ -1,0 +1,35 @@
+.comparison-rates, .comparison-key {
+  color: #475569;
+  font-size: .9375rem;
+  line-height: 1.5;
+}
+.comparison-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin: .85rem 0;
+}
+.comparison-filters button {
+  border: 1px solid #d6d9e7;
+  border-radius: .6rem;
+  color: #38445d;
+  padding: .65rem .9rem;
+  font-weight: 600;
+  font-size: .9375rem;
+}
+.comparison-filters button[aria-pressed="true"] {
+  color: white;
+  background: #594ac4;
+  border-color: #594ac4;
+}
+.comparison-key { margin-bottom: 1rem; }
+.compare-table .edit-answer {
+  display: block;
+  color: #5143ac;
+  padding: .5rem 0;
+  overflow-wrap: anywhere;
+  text-align: left;
+  font-size: .875rem;
+}
+.compare-table .result.disagree { color: #945107; }
+.compare-table .result.major { color: #af253b; }

@@ -482,6 +482,15 @@ James approved the plan for this work on 2026-12-17. The plan included answering
 - src/sharedClientDecisions.test.js
 - src/sharedProjectDecisions.test.js
 
+## CP3 - Comparison filters and quick editing
+
+- Date: 2026-12-20
+- Tool: ChatGPT (Codex, GPT-6)
+- Request: Filter activities, summarize agreement, distinguish category differences and jump to the selected activity for editing.
+- Output: Compare UI in src/App.jsx, scoped styles in src/comparison.css and regression coverage in src/comparison.test.js.
+- Design choice: Kim selected all four features. Rates use completed pairs across the project. Major means Allowed versus Not Allowed, while Moderate covers differences involving Limited. These labels describe categories only. Human review is pending.
+- Gap: 280 tests and the production build passed in an isolated copy. A separate simulated two-client check covered live filter updates and edit permissions. No physical device study or user validation of the labels yet.
+
 ## CP3 - Cross-Device Shared Projects: Request Size Limit and Test on Two Devices
 
 - Date: 2026-12-19

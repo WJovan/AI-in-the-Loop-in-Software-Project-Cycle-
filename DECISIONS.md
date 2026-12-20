@@ -567,3 +567,35 @@ James found the problem in his own test, asked for the cause, and asked for the 
 - src/DecisionBoard.jsx
 - src/styles.css
 - src/sharedProjectRules.test.js
+
+## CP3 - User Testing Report
+
+- Date: 2026-12-19
+- Contributor: James
+- AI tool/model: Claude Code with Claude Opus 5.5 (`claude-opus-5-5`)
+- Branch: `docs/user-testing-1`
+- Related PR: [#29](https://github.com/WJovan/AI-in-the-Loop-in-Software-Project-Cycle-/pull/29)
+- Report: `docs/CP3_USER_TESTING.md`
+
+### What we asked the AI to do
+
+We gave Claude Code the results of a user test held on 2026-12-19 with two students from outside the team, written in Chinese: the objectives, the participants, what the pair could and could not do without help, three findings and one limitation. We asked it to organize these results into a test report. On 2026-12-20 we added an estimated comparison with the same pair's earlier discussion without the app, three fewer exchanges and about 10% less collaboration time, and asked for it to be added to the report. We also answered Claude Code's questions about the test date, the version tested, the devices, the AI model, and how the comparison was obtained and should be read.
+
+### What the AI produced
+
+Claude Code organized these results into `docs/CP3_USER_TESTING.md`, laid out like the other CP3 reports. It compared the results with the four thresholds of the evaluation plan in `README.md`, numbered the problems and comments as findings F1 to F5, and listed limitations of the session that the results did not mention, such as the number of participants and the missing questionnaire. For F1, F2 and F5 it added how the tested version behaves, which it found by reading that version's code. For the comparison, it wrote the two readings we asked for: a more efficient discussion, or AI decisions replacing part of the discussion.
+
+### Human contribution and decisions
+
+We planned, ran and observed the session and supplied every result, finding and estimate in the report. In the current AI-led agreement workflow, members cannot directly edit AI decisions (F5). We left this limitation in place because there was too little time to change the workflow before the final presentation. We judged F1 to F4 minor and planned no changes for them. We also chose to report the comparison with both readings.
+
+### Gap between intention and output
+
+- The report is based on the results as we described them. No notes taken during the session, recordings or questionnaire answers were available to Claude Code.
+- Claude Code matched our wording to the app's labels, for example "AI suggestion" to "Get AI decision".
+- The descriptions of the app's behavior come from reading the code of the tested version after the session and were not checked with the participants.
+- The comparison is an estimate from one pair, and the discussion without the app came first.
+
+### Evidence
+
+- docs/CP3_USER_TESTING.md

@@ -636,3 +636,68 @@ We planned, ran and observed the session and supplied every result, finding and 
 - Decision: Use U01–U10 from docs/evaluation/cp3/unseen-case-details.md. Include the student statement for U06. Exclude reference labels, prior judgments, model categories and scores from the distributed HTML. The reviewer submits classifications and reasons before the facilitator supplies only ID and Actual from unseen-evaluation-results.csv for a separate category assessment.
 - Verification: Matched all ten activities and IDs to the CSV and extracted the rules from the case details. Synthetic browser checks covered initial locking, exports, rejection of the full CSV, isolation from earlier review data, session notes and clarity ratings.
 - Limitations: The published responses are summaries. Only category judgments can be assessed from the supplied data. Browser storage and the lock cannot enforce procedural blinding. Human review and Session 2 remain pending.
+
+## CP3 - Final Documentation Handoff
+
+- Date: 2026-12-21
+- Human lead: 黃金山 (WJovan)
+- AI tool/model: ChatGPT (GPT-6.2)
+- Branch: docs/cp3-final-handoff
+- Related PR: Pending
+
+### 1. What we asked the AI to do
+
+Review the repository documentation after the final presentation and prepare a documentation-only CP3 handoff. Identify outdated instructions, summarize existing evaluation evidence, correct team member information, and preserve the distinction between verified results and pending evaluation activities.
+
+### 2. What the AI produced
+
+The AI reviewed the existing documentation and proposed PowerShell scripts to update:
+
+- README.md: current project description, shared-project instructions, storage limitations, active team members, and CP3 evidence references.
+- CLAUDE.md: current architecture, implementation boundaries, primary and legacy AI prompts, and shared-project handling.
+- CONTRIBUTORS.md: active contributor identities and selected contributions supported by repository history.
+- DECISIONS.md: documentation of this AI-assisted handoff.
+
+The AI recommended retaining PROMPT_CARD.md because it already documents the primary AI-led workflow and shared-project integration.
+
+### 3. What we accepted, modified, or rejected, and why
+
+The human lead applied the documentation changes locally and inspected the resulting Git diffs.
+
+The human lead corrected the mapping of the James and Kimi nicknames to their student IDs. The team member names were aligned with the final presentation poster.
+
+Historical CP2 evidence and CP3 evaluation results were retained rather than replaced with newer smoke-test results.
+
+The handoff was restricted to documentation. No new runtime features, prompt changes, or test modifications were included.
+
+The contribution summary remains subject to teammate review.
+
+### 4. Gap between intention and output
+
+The initial AI-generated script used an incorrect Unicode character for one team member's name. A later draft also reversed two members' nicknames. These issues required correction.
+
+One multiline replacement in CLAUDE.md did not apply as intended. The AI proposed a targeted regular-expression replacement and additional diff verification.
+
+The second external user testing session and independent human evaluation were not confirmed at the time of drafting. Preparation materials were not presented as completed evaluation evidence.
+
+Instructor confirmation regarding the three-member submission was still pending.
+
+### Human decision and rationale
+
+Prioritize accurate documentation and reproducible handoff over adding features after the final presentation.
+
+Preserve the existing implementation and historical evidence. Do not report unverified evaluation outcomes or claim instructor approval that has not been received.
+
+Final regression testing and non-author PR review are required before merging this documentation handoff.
+
+### Final verification (2026-12-21)
+
+- Automated regression tests: 282/282 passed.
+- Failed, cancelled, skipped, and todo tests: 0.
+- Test duration: 4892.246 ms.
+- Production build: successful in 3.62 seconds.
+- Git diff check: passed.
+- Only documentation files were modified.
+- No runtime prompts, application source code, or tests were changed.
+- No additional live provider evaluation was performed.
+- Non-author PR review remains pending.

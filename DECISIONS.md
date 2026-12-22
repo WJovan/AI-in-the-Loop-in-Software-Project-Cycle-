@@ -732,4 +732,3 @@ All six requested documentation changes were accepted. The human contributor app
 - No additional live AI evaluation was performed.
 - The Windows troubleshooting workaround has not been independently verified on the affected Node.js version.
 - Final peer approval and code steward verification remain pending.
-

@@ -643,7 +643,7 @@ We planned, ran and observed the session and supplied every result, finding and 
 - Human lead: 黃金山 (WJovan)
 - AI tool/model: ChatGPT (GPT-6.2)
 - Branch: docs/cp3-final-handoff
-- Related PR: Pending
+- Related PR: #36
 
 ### 1. What we asked the AI to do
 
@@ -701,3 +701,35 @@ Final regression testing and non-author PR review are required before merging th
 - No runtime prompts, application source code, or tests were changed.
 - No additional live provider evaluation was performed.
 - Non-author PR review remains pending.
+
+## CP3 - Final Documentation Review Revision (PR #36)
+
+- Date: 2026-12-23
+- Human lead: WJovan
+- Reviewer: james-0520
+- AI tool/model: ChatGPT (GPT-6.2)
+- Related PR: #36
+
+### 1. What we asked the AI to do
+
+Help address the peer review feedback on the final documentation.
+
+### 2. What the AI produced
+
+Suggested documentation changes to CONTRIBUTORS.md, README.md, and DECISIONS.md, including contribution references, Node.js requirements, and Windows troubleshooting instructions.
+
+### 3. What we accepted, modified, or rejected
+
+All six requested documentation changes were accepted. The human contributor applied the changes locally, inspected the Git diff, and ran automated tests and the production build.
+
+### 4. Verification and remaining gaps
+
+- Node.js version: v26.13.0.
+- Automated tests: 282/282 passed, zero failures.
+- Test duration: 3606.8077 ms.
+- Production build: successful in 2.90 seconds.
+- No application source code, runtime prompts, or test files were changed.
+- No additional live AI evaluation was performed.
+- The Windows troubleshooting workaround has not been independently verified on the affected Node.js version.
+- Final peer approval and code steward verification remain pending.
+

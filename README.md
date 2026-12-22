@@ -4,7 +4,7 @@ Group 09 - AI-in-the-Loop in Software Project Cycle, Fall 2026
 
 ## Quick Start (Local Development)
 
-**Requirements:** Git, Node.js, and npm. Run the following commands in a terminal from the repository root.
+**Requirements:** Git, Node.js 22 or later, and npm. Run the following commands in a terminal from the repository root.
 
 ```bash
 git clone https://github.com/WJovan/AI-in-the-Loop-in-Software-Project-Cycle-.git
@@ -36,6 +36,13 @@ Add an API key for a provider you can access to your local `.env` file, for exam
 ```bash
 npm test
 npm run build
+```
+
+**Windows troubleshooting:** If `npm test` fails with `Could not find '...\src\*.test.js'`, check your Node.js version using `node --version` and update to Node.js 22 or later. If wildcard resolution still fails, run the test files explicitly in PowerShell:
+
+```powershell
+$tests = Get-ChildItem -Path src,server -Filter "*.test.js" -File
+node --test $tests.FullName
 ```
 
 After the commands pass, run `npm run dev` and manually test the entire workflow. Record actual results. A successful build or automated test run does **not** by itself prove that a live AI provider responded correctly.

@@ -10,7 +10,7 @@ Course: AI-in-the-Loop in Software Project Cycle, Fall 2026
 
 GitHub: WJovan
 
-- Initial prototype development and saved-agreement functionality.
+- Initial prototype development and saved-agreement functionality (PR #18).
 - AI decision prompt refinement and known-case evaluation (PR #25).
 - AI reliability improvements and unseen-case evaluation (PR #26).
 - Integration of reliability improvements into main (PR #27).
@@ -20,7 +20,7 @@ GitHub: WJovan
 
 GitHub: KimiJT
 
-- AI-led decision workflow.
+- AI-led decision workflow (PR #23).
 - Export progress guidance (PR #30).
 - Assignment rules validation guidance (PR #31).
 - Comparison filters (PR #32).
@@ -30,6 +30,7 @@ GitHub: KimiJT
 
 GitHub: james-0520
 
+- AI suggestions feature (PR #16).
 - Cross-device synchronization and shared-project implementation (PR #28).
 - Shared AI decisions and synchronized TXT export.
 - Two-device integration testing.

@@ -732,3 +732,24 @@ All six requested documentation changes were accepted. The human contributor app
 - No additional live AI evaluation was performed.
 - The Windows troubleshooting workaround has not been independently verified on the affected Node.js version.
 - Final peer approval and code steward verification remain pending.
+
+## CP3 - Code steward verification for PR #36
+
+- Date: 2026-12-23
+- Designated code steward: Kimi (KimiJT). Author: Jovan (WJovan). Non-author reviewer: James (james-0520).
+- Scope: [PR #36](https://github.com/WJovan/AI-in-the-Loop-in-Software-Project-Cycle-/pull/36), [reviewed revision](https://github.com/WJovan/AI-in-the-Loop-in-Software-Project-Cycle-/commit/efb33ca781442f90064866885c915f86d68fa5a1) against [demonstrated main](https://github.com/WJovan/AI-in-the-Loop-in-Software-Project-Cycle-/commit/78356f2642aa83fca03bd5e2cd62f40b850f3538).
+- Steward responsibilities: check the AI disclosure against the diff, confirm substantive non-author review and follow-up, verify the handoff claims, and record limits before merge.
+
+### Review and decision
+
+James [requested six corrections](https://github.com/WJovan/AI-in-the-Loop-in-Software-Project-Cycle-/pull/36#pullrequestreview-6458561529). Jovan [responded](https://github.com/WJovan/AI-in-the-Loop-in-Software-Project-Cycle-/pull/36#issuecomment-7961005458) and James [formally approved the revision](https://github.com/WJovan/AI-in-the-Loop-in-Software-Project-Cycle-/pull/36#pullrequestreview-6473665445). This supersedes the earlier pending peer review status. CONTRIBUTORS.md attributes #16 to James, #23 to Kimi and #18 to Jovan. README.md specifies Node.js 22 or later and gives a PowerShell workaround for test file patterns. The handoff record identifies PR #36.
+
+The PR disclosure describes the AI-assisted drafting and human corrections. The diff covers only README.md, CLAUDE.md, CONTRIBUTORS.md and DECISIONS.md. It preserves the demonstrated implementation, runtime prompts, tests and historical results. Keep the evidence from earlier evaluations separate from regression checks. Session 2 and the independent review worksheet document preparation only.
+
+### Verification and limits
+
+- At Kimi's request, ChatGPT (Codex) compared the documentation, review history and CP3 report, ran the checks below and drafted this record. The checks are tool-assisted and do not constitute a separate human approval.
+- An isolated Linux workspace used source, tests, build files and the lockfile fetched at the reviewed revision and verified against GitHub blob IDs. Node.js v24.24.0 and npm 11.21.3. Dependency installation succeeded. Git diff whitespace check passed for the four documents. All 26 distinct relative file targets in the three handoff guides resolved.
+- `npm test` passed 282/282 with zero failures, cancellations or skips (2.58 s). Parallel Vite instances reported port 24678 in use. A serial rerun with `node --test --test-concurrency=1 src/*.test.js server/*.test.js` passed 282/282 without that warning (12.94 s).
+- `npm run build` passed in 1.85 s. The production preview showed the setup warning, preferences, comparison filters and incomplete export status. Two isolated Chromium contexts synchronized an assignment-rule edit on one host.
+- No new live AI calls, physical-device tests or participant sessions were conducted. James reported a successful Windows test run. The affected Windows wildcard failure and workaround were not independently reproduced.

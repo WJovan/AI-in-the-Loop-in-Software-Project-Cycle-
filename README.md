@@ -1,8 +1,10 @@
-# AI in the Loop in Software Project Cycle
+# AI Boundary Board
+
+Group 09 - AI-in-the-Loop in Software Project Cycle, Fall 2026
 
 ## Quick Start (Local Development)
 
-**Requirements:** Git, Node.js, and npm. Run the following commands in a terminal from the repository root.
+**Requirements:** Git, Node.js 22 or later, and npm. Run the following commands in a terminal from the repository root.
 
 ```bash
 git clone https://github.com/WJovan/AI-in-the-Loop-in-Software-Project-Cycle-.git
@@ -36,23 +38,53 @@ npm test
 npm run build
 ```
 
+**Windows troubleshooting:** If `npm test` fails with `Could not find '...\src\*.test.js'`, check your Node.js version using `node --version` and update to Node.js 22 or later. If wildcard resolution still fails, run the test files explicitly in PowerShell:
+
+```powershell
+$tests = Get-ChildItem -Path src,server -Filter "*.test.js" -File
+node --test $tests.FullName
+```
+
 After the commands pass, run `npm run dev` and manually test the entire workflow. Record actual results. A successful build or automated test run does **not** by itself prove that a live AI provider responded correctly.
 
 **Current limitations:**
-- The prototype supports **two members** working through one browser session, not independent accounts or synchronized devices.
-- Project data is kept in that browser's `localStorage`. It may not be available in another browser/device or after clearing browser data.
+- The prototype supports two members in either a local single-device project or a synchronized shared project on separate devices. Shared projects use invitation codes and member tokens rather than permanent user accounts.
+- Local projects use browser storage. Shared projects use temporary in-memory server storage, expire after 12 hours of inactivity, and are lost when the server restarts. Export the TXT policy before ending the session.
 - For **new projects**, the model chooses a *simulated* policy category from the supplied rules; the output is not an official instructor decision. Review any answer that conflicts with course policy.
 - [The AI-led decision workflow](docs/AI_DECISION_WORKFLOW.md) was **implemented in PR #23**, while older saved projects continue to support human decisions.
 - The new decision flow needs a working provider and model. If the AI call fails, try again after checking private configuration. The older human-led flow can operate manually.
+
+## Shared Project Mode (CP3)
+
+Two students can collaborate on the same project from separate devices.
+
+1. Start the application using the Quick Start instructions.
+2. Connect both devices to the same accessible application server.
+3. One student creates a shared project and shares the invitation code.
+4. The second student joins using the invitation code.
+5. Member A manages assignment rules and activities.
+6. Each member enters their own AI-use preferences.
+7. Compare the synchronized preferences and disagreements.
+8. Request AI policy decisions after the required inputs are complete.
+9. Review the decisions and supporting assignment rules.
+10. Export the completed policy as TXT.
+
+For local network testing, use the Network URL printed by Vite. Both devices must be able to reach the host computer. Local firewall settings may need to permit the connection.
+
+Shared projects are temporary and are not a permanent account or database service.
+
+See [CP3 Cross-Device Integration](docs/CP3_CROSS_DEVICE_INTEGRATION.md) for implementation details, verification evidence, and limitations.
 
 ## Project Team and Background
 
 ## Team Members
 - 黃金山 - 112550177
 - 曾健倫 - 112550114
-- 邱建錡 - 112550132
+- 邱建銨 - 112550132
 
-**CP2 participation note:** Three active team contributors were reported for this checkpoint; the original course worksheet assumed four. This note does not assert any instructor-approved exception.
+**CP2 participation note:** Three active team contributors were reported for this checkpoint; the original course worksheet assumed four.
+
+**CP3 participation note:** Group 09 originally consisted of four members. Three active members continued the project development and conducted the final presentation on December 21, 2026. Instructor confirmation regarding the three-member submission is pending.
 
 ## Collaboration Problem
 
@@ -210,3 +242,41 @@ The server uses the first non-empty API key in this order: **Claude → GPT → 
 - Final integrated `main`: `npm test` **133/133 PASS**, `npm run build` PASS, sample project and TXT export worked.
 - External testing: two members of Team 24 reportedly tested the earlier prototype in person on November 23. One participant submitted written feedback in [Issue #9](https://github.com/WJovan/AI-in-the-Loop-in-Software-Project-Cycle-/issues/9); individual second-person written results and recordings were not collected.
 - Three active CP2 members were reported. Instructor confirmation of how the four-person template and individual minima apply to a three-person team is not documented.
+
+## CP3 Submission Evidence
+
+### Technical improvements
+
+- [AI decision prompt refinement](docs/CP3_AI_DECISION_EVALUATION.md): 10/10 known cases after refinement.
+- [Unseen AI evaluation](docs/CP3_UNSEEN_EVALUATION.md): 9/10 held-out cases matched the predefined expected categories.
+- [AI reliability evaluation](docs/CP3_AI_RELIABILITY.md): 14/15 successful Generate requests, including automatic recovery in three of four temporarily disrupted requests.
+- [Cross-device integration](docs/CP3_CROSS_DEVICE_INTEGRATION.md): shared project synchronization, shared AI decisions, and TXT export.
+- [Prompt documentation](PROMPT_CARD.md): model configuration, input/output contracts, failure handling, and limitations.
+
+### User evaluation
+
+- [External user testing Session 1](docs/CP3_USER_TESTING.md): two students outside the development team.
+- [Session 2 protocol](docs/CP3_USER_TESTING_SESSION_2.md): planned evaluation procedure.
+- [Independent evaluation worksheet](docs/evaluation/A2-Evaluation.html): blinded initial classification and separate category review.
+
+The Session 2 protocol and worksheet are preparation materials, not evidence of completed participant testing or independent human review.
+
+### Latest integration verification
+
+The post-PR #32 local integration check reported:
+
+- Automated tests: 282/282 passed.
+- Failed, skipped, and cancelled tests: 0.
+- Production build: successful.
+- Live Gemini smoke test: five successful decision requests.
+- TXT export: successful.
+
+The smoke test is separate from the historical known and unseen evaluations. Automated tests do not establish semantic correctness or user impact.
+
+### Scope and limitations
+
+The final prototype generates simulated AI-use policies from supplied assignment rules. It does not provide official instructor approval.
+
+Historical evaluation results remain separate from later smoke tests. Informal user estimates must not be interpreted as formally measured improvements.
+
+The original evaluation targets above are retained for comparison with actual evidence.

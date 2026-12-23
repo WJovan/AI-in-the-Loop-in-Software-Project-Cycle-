@@ -646,3 +646,120 @@ We planned, ran and observed the session and supplied every result, finding and 
 - Decision: Use U01–U10 from docs/evaluation/cp3/unseen-case-details.md. Include the student statement for U06. Exclude reference labels, prior judgments, model categories and scores from the distributed HTML. The reviewer submits classifications and reasons before the facilitator supplies only ID and Actual from unseen-evaluation-results.csv for a separate category assessment.
 - Verification: Matched all ten activities and IDs to the CSV and extracted the rules from the case details. Synthetic browser checks covered initial locking, exports, rejection of the full CSV, isolation from earlier review data, session notes and clarity ratings.
 - Limitations: The published responses are summaries. Only category judgments can be assessed from the supplied data. Browser storage and the lock cannot enforce procedural blinding. Human review and Session 2 remain pending.
+
+## CP3 - Final Documentation Handoff
+
+- Date: 2026-12-21
+- Human lead: 黃金山 (WJovan)
+- AI tool/model: ChatGPT (GPT-6.2)
+- Branch: docs/cp3-final-handoff
+- Related PR: #36
+
+### 1. What we asked the AI to do
+
+Review the repository documentation after the final presentation and prepare a documentation-only CP3 handoff. Identify outdated instructions, summarize existing evaluation evidence, correct team member information, and preserve the distinction between verified results and pending evaluation activities.
+
+### 2. What the AI produced
+
+The AI reviewed the existing documentation and proposed PowerShell scripts to update:
+
+- README.md: current project description, shared-project instructions, storage limitations, active team members, and CP3 evidence references.
+- CLAUDE.md: current architecture, implementation boundaries, primary and legacy AI prompts, and shared-project handling.
+- CONTRIBUTORS.md: active contributor identities and selected contributions supported by repository history.
+- DECISIONS.md: documentation of this AI-assisted handoff.
+
+The AI recommended retaining PROMPT_CARD.md because it already documents the primary AI-led workflow and shared-project integration.
+
+### 3. What we accepted, modified, or rejected, and why
+
+The human lead applied the documentation changes locally and inspected the resulting Git diffs.
+
+The human lead corrected the mapping of the James and Kimi nicknames to their student IDs. The team member names were aligned with the final presentation poster.
+
+Historical CP2 evidence and CP3 evaluation results were retained rather than replaced with newer smoke-test results.
+
+The handoff was restricted to documentation. No new runtime features, prompt changes, or test modifications were included.
+
+The contribution summary remains subject to teammate review.
+
+### 4. Gap between intention and output
+
+The initial AI-generated script used an incorrect Unicode character for one team member's name. A later draft also reversed two members' nicknames. These issues required correction.
+
+One multiline replacement in CLAUDE.md did not apply as intended. The AI proposed a targeted regular-expression replacement and additional diff verification.
+
+The second external user testing session and independent human evaluation were not confirmed at the time of drafting. Preparation materials were not presented as completed evaluation evidence.
+
+Instructor confirmation regarding the three-member submission was still pending.
+
+### Human decision and rationale
+
+Prioritize accurate documentation and reproducible handoff over adding features after the final presentation.
+
+Preserve the existing implementation and historical evidence. Do not report unverified evaluation outcomes or claim instructor approval that has not been received.
+
+Final regression testing and non-author PR review are required before merging this documentation handoff.
+
+### Final verification (2026-12-21)
+
+- Automated regression tests: 282/282 passed.
+- Failed, cancelled, skipped, and todo tests: 0.
+- Test duration: 4892.246 ms.
+- Production build: successful in 3.62 seconds.
+- Git diff check: passed.
+- Only documentation files were modified.
+- No runtime prompts, application source code, or tests were changed.
+- No additional live provider evaluation was performed.
+- Non-author PR review remains pending.
+
+## CP3 - Final Documentation Review Revision (PR #36)
+
+- Date: 2026-12-23
+- Human lead: WJovan
+- Reviewer: james-0520
+- AI tool/model: ChatGPT (GPT-6.2)
+- Related PR: #36
+
+### 1. What we asked the AI to do
+
+Help address the peer review feedback on the final documentation.
+
+### 2. What the AI produced
+
+Suggested documentation changes to CONTRIBUTORS.md, README.md, and DECISIONS.md, including contribution references, Node.js requirements, and Windows troubleshooting instructions.
+
+### 3. What we accepted, modified, or rejected
+
+All six requested documentation changes were accepted. The human contributor applied the changes locally, inspected the Git diff, and ran automated tests and the production build.
+
+### 4. Verification and remaining gaps
+
+- Node.js version: v26.13.0.
+- Automated tests: 282/282 passed, zero failures.
+- Test duration: 3606.8077 ms.
+- Production build: successful in 2.90 seconds.
+- No application source code, runtime prompts, or test files were changed.
+- No additional live AI evaluation was performed.
+- The Windows troubleshooting workaround has not been independently verified on the affected Node.js version.
+- Final peer approval and code steward verification remain pending.
+
+## CP3 - Code steward verification for PR #36
+
+- Date: 2026-12-23
+- Designated code steward: Kimi (KimiJT). Author: Jovan (WJovan). Non-author reviewer: James (james-0520).
+- Scope: [PR #36](https://github.com/WJovan/AI-in-the-Loop-in-Software-Project-Cycle-/pull/36), [reviewed revision](https://github.com/WJovan/AI-in-the-Loop-in-Software-Project-Cycle-/commit/efb33ca781442f90064866885c915f86d68fa5a1) against [demonstrated main](https://github.com/WJovan/AI-in-the-Loop-in-Software-Project-Cycle-/commit/78356f2642aa83fca03bd5e2cd62f40b850f3538).
+- Steward responsibilities: check the AI disclosure against the diff, confirm substantive non-author review and follow-up, verify the handoff claims, and record limits before merge.
+
+### Review and decision
+
+James [requested six corrections](https://github.com/WJovan/AI-in-the-Loop-in-Software-Project-Cycle-/pull/36#pullrequestreview-6458561529). Jovan [responded](https://github.com/WJovan/AI-in-the-Loop-in-Software-Project-Cycle-/pull/36#issuecomment-7961005458) and James [formally approved the revision](https://github.com/WJovan/AI-in-the-Loop-in-Software-Project-Cycle-/pull/36#pullrequestreview-6473665445). This supersedes the earlier pending peer review status. CONTRIBUTORS.md attributes #16 to James, #23 to Kimi and #18 to Jovan. README.md specifies Node.js 22 or later and gives a PowerShell workaround for test file patterns. The handoff record identifies PR #36.
+
+The PR disclosure describes the AI-assisted drafting and human corrections. The diff covers only README.md, CLAUDE.md, CONTRIBUTORS.md and DECISIONS.md. It preserves the demonstrated implementation, runtime prompts, tests and historical results. Keep the evidence from earlier evaluations separate from regression checks. Session 2 and the independent review worksheet document preparation only.
+
+### Verification and limits
+
+- At Kimi's request, ChatGPT (Codex) compared the documentation, review history and CP3 report, ran the checks below and drafted this record. The checks are tool-assisted and do not constitute a separate human approval.
+- An isolated Linux workspace used source, tests, build files and the lockfile fetched at the reviewed revision and verified against GitHub blob IDs. Node.js v24.24.0 and npm 11.21.3. Dependency installation succeeded. Git diff whitespace check passed for the four documents. All 26 distinct relative file targets in the three handoff guides resolved.
+- `npm test` passed 282/282 with zero failures, cancellations or skips (2.58 s). Parallel Vite instances reported port 24678 in use. A serial rerun with `node --test --test-concurrency=1 src/*.test.js server/*.test.js` passed 282/282 without that warning (12.94 s).
+- `npm run build` passed in 1.85 s. The production preview showed the setup warning, preferences, comparison filters and incomplete export status. Two isolated Chromium contexts synchronized an assignment-rule edit on one host.
+- No new live AI calls, physical-device tests or participant sessions were conducted. James reported a successful Windows test run. The affected Windows wildcard failure and workaround were not independently reproduced.

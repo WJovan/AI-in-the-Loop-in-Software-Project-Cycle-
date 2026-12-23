@@ -1,13 +1,19 @@
 # AI Boundary Board: Project Rules for Coding Agents
 
 **Owner:** Group 09  
-**Updated:** 2026-11-26
+**Updated:** 2026-12-21
 
 These are project instructions for an AI agent helping develop this repository. Follow them when implementing, reviewing, testing, or documenting changes.
 
 ## Project context
 
-AI Boundary Board helps two students compare their AI-use preferences, discuss differences, and record a proposed agreement. The frontend uses React and Vite. [server/ai.js](server/ai.js) provides an optional AI recommendation endpoint through Vite middleware.
+AI Boundary Board helps two students compare their AI-use preferences and generate simulated AI-use policies grounded in assignment rules. The frontend uses React and Vite.
+
+The primary AI-led workflow uses `/api/decisions`. Shared projects support synchronized preferences, AI decisions, and TXT export across two devices through the shared-project API.
+
+The legacy human-led workflow remains available for older saved projects through `/api/recommendations`.
+
+The AI integration is implemented in [server/ai.js](server/ai.js). Shared-project handling is implemented in [server/sessionHandler.js](server/sessionHandler.js) and [server/sessions.js](server/sessions.js).
 
 Read [README.md](README.md) for the project and AI usage guidelines, and [DECISIONS.md](DECISIONS.md) for accepted decisions. The product's exact runtime instructions are documented in [docs/AI_SYSTEM_PROMPT.md](docs/AI_SYSTEM_PROMPT.md), with its behavior and failures described in [PROMPT_CARD.md](PROMPT_CARD.md).
 
@@ -31,8 +37,12 @@ Run commands from the repository root:
 
 ## Implementation boundaries
 
-- Preserve human control over final agreements. AI output is only a draft that require human verify; generating a suggestion must not silently accept it or imply both members consented.
-- Always keep rule-based comparison and manual agreement editing usable, since the AI function may be unavailable. Preserve explicit adoption and overwrite confirmation.
+- Preserve the distinction between simulated AI policy decisions and official instructor approval. Assignment rules are the authoritative input; student preferences must not override explicit restrictions.
+- Preserve rule-based preference comparison independently of AI generation.
+- In the primary AI-led workflow, display the policy category, explanation, evidence, and applicable recommendations. Do not imply that a generated decision establishes consent or official approval.
+- In the legacy human-led workflow, preserve manual agreement editing, explicit adoption, and overwrite confirmation.
+- Preserve shared-project permissions, synchronization, stale-result protection, and temporary storage limitations.
+- Preserve bounded retries, timeout handling, and cancellation behavior. Do not claim exactly-once provider execution.
 - Keep API keys on the server in environment variables. Use [`.env.example`](.env.example) to document configuration without adding actual key values.
 - Preserve the documented model provider order, and input/output contract unless it was asked to change explicitly. Update the relevant documentation when behavior changes.
 - Read and understand generated code before keeping it. Keep changes focused, explain their purpose, and preserve unrelated user edits.
@@ -58,6 +68,6 @@ Do not invent a transcript, model name, human review, test result, or past activ
 
 ## Maintain product prompt documentation
 
-The executable runtime prompt remains the `instructions` string in [server/ai.js](server/ai.js). When changing the prompt, schema, or response handling, update [docs/AI_SYSTEM_PROMPT.md](docs/AI_SYSTEM_PROMPT.md) and [PROMPT_CARD.md](PROMPT_CARD.md) together. Obtain approval before modifying existing tests under the rule above.
+The executable primary runtime prompt is `decisionInstructions` in [server/ai.js](server/ai.js). The legacy recommendation workflow uses the separate `instructions` string. Shared-project decisions use the same primary prompt and AI service. When changing the prompt, schema, or response handling, update [docs/AI_SYSTEM_PROMPT.md](docs/AI_SYSTEM_PROMPT.md) and [PROMPT_CARD.md](PROMPT_CARD.md) together. Obtain approval before modifying existing tests under the rule above.
 
 Record real before/after outputs for prompt revisions when evaluated. Keep configured model defaults separate from models actually verified in a live trial. A successful build or mocked test run does not establish live output quality, deployment, or a completed prompt evaluation suite.

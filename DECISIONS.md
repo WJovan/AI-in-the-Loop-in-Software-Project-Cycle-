@@ -627,6 +627,16 @@ We planned, ran and observed the session and supplied every result, finding and 
 - Review: Proposed for human review. The count and export condition use the same rows to avoid stale progress. A clarification result still counts as a result, without implying approval.
 - Gap: 280 automated tests and the production build passed in a temporary copy. Whether students can now export without help still needs session 2 observation.
 
+## CP3 - Independent category review of U01–U10
+
+- Date: 2026-12-23
+- Human decision lead and reviewer: Kimi (KimiJT).
+- AI assistance: ChatGPT (Codex) presented the cases one at a time, recorded Kimi’s classifications and reasons, compared them with the saved model categories and drafted the [Section 3.2.4 report](docs/CP3-3.2.4.md) and this entry.
+- Request: Complete the independent review prepared in #35 and preserve the initial answers separately from the later assessment. The review took place in chat. Kimi knew the prior aggregate score, but the facilitator withheld individual model outputs and reference labels during classification.
+- Decision: Keep [initial classifications](docs/evaluation/cp3/CP3-initial.csv) unchanged. Kimi accepted the model category for U04 after disclosure, rejected U06 and U08, and confirmed the seven matching cases together using the original reasons. Replacing U04 in the initial record would erase the distinction between initial agreement (7/10) and [subsequent acceptance](docs/evaluation/cp3/CP3-category-review.csv) (8/10).
+- Verification: Matched all ten IDs, activities and recorded categories to the original evaluation CSV. Confirmed that all initial fields carry over to the assessment and recalculated both totals.
+- Limits: This completes the category review described in the earlier worksheet record below. One internal reviewer assessed categories only. Neither rate measures model accuracy. External Session 2 remains separate and unconfirmed.
+
 ## CP3 - A2 review worksheet and Session 2 protocol
 
 - Date: 2026-12-20

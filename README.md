@@ -257,11 +257,11 @@ The server uses the first non-empty API key in this order: **Claude → GPT → 
 
 - [External user testing Session 1](docs/CP3_USER_TESTING.md): two students outside the development team.
 - [Session 2 protocol](docs/CP3_USER_TESTING_SESSION_2.md): planned evaluation procedure.
-- [Independent evaluation worksheet](docs/evaluation/A2-Evaluation.html): blinded initial classification and separate category review.
+- [Independent evaluation worksheet](docs/evaluation/A2-Evaluation.html): prepared worksheet for initial classification and separate category review.
 
 - [Independent human evaluation](docs/CP3-3.2.4.md): completed on December 23, 2026, with 70% initial human-model agreement and 80% post-disclosure acceptance.
 
-The independent category review was conducted by one internal reviewer and does not establish general model accuracy or external user effectiveness. External user testing Session 2 is being conducted separately; its results have not yet been recorded.
+The independent category review was conducted in chat by one internal reviewer who knew the earlier aggregate score. Case-level answers and reference labels were withheld during initial classification. The review does not establish general model accuracy or external user effectiveness. The Session 2 protocol is available. Participant results have not yet been recorded.
 
 ### Latest integration verification
 

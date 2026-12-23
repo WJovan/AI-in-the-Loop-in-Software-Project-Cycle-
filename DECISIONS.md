@@ -782,7 +782,7 @@ Kimi was recorded as the initial code steward and later performed the final docu
 |---|---|---|
 | Jovan | PR #16, #17 | PR #28, #29, #30, #31, #32, #35, #37 |
 | James | PR #13, #14, #18, #19 | PR #25, #26, #27, #36 |
-| Kimi | Initial code steward record | PR #36 code steward verification |
+| Kimi | Initial code steward record | PR #36 code steward verification; PR #38 substantive documentation review |
 
 ### Substantive review and revision
 
@@ -816,3 +816,17 @@ Exact historical steward handoff dates were not recorded separately. No addition
 - No runtime prompts, application source code, or tests were changed.
 - No additional live provider evaluation was performed.
 - Non-author PR review remains pending.
+
+### Peer review revision - PR #38
+
+- Date: 2026-12-23
+- Reviewer: Kimi (KimiJT)
+- Review evidence: https://github.com/WJovan/AI-in-the-Loop-in-Software-Project-Cycle-/pull/38#pullrequestreview-6481911391
+
+Kimi reviewed all four documentation files with Codex and confirmed that the reported evaluation scores and reviewer attributions were consistent with the supporting evidence.
+
+Two README clarifications were requested: distinguish the prepared evaluation worksheet from the actual chat-based category review, and distinguish the available Session 2 protocol from completed participant results.
+
+ChatGPT assisted in preparing the documentation revisions. The original evaluation scores and application implementation were preserved.
+
+Final approval remains pending.

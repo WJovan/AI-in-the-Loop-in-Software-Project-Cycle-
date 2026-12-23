@@ -84,7 +84,7 @@ See [CP3 Cross-Device Integration](docs/CP3_CROSS_DEVICE_INTEGRATION.md) for imp
 
 **CP2 participation note:** Three active team contributors were reported for this checkpoint; the original course worksheet assumed four.
 
-**CP3 participation note:** Group 09 originally consisted of four members. Three active members continued the project development and conducted the final presentation on December 21, 2026. Instructor confirmation regarding the three-member submission is pending.
+**CP3 participation note:** Group 09 originally consisted of four members. Following the reported withdrawal of one member from the course, the remaining three members continued the project development and conducted the final presentation on December 21, 2026.
 
 ## Collaboration Problem
 
@@ -259,7 +259,9 @@ The server uses the first non-empty API key in this order: **Claude → GPT → 
 - [Session 2 protocol](docs/CP3_USER_TESTING_SESSION_2.md): planned evaluation procedure.
 - [Independent evaluation worksheet](docs/evaluation/A2-Evaluation.html): blinded initial classification and separate category review.
 
-The Session 2 protocol and worksheet are preparation materials, not evidence of completed participant testing or independent human review.
+- [Independent human evaluation](docs/CP3-3.2.4.md): completed on December 23, 2026, with 70% initial human-model agreement and 80% post-disclosure acceptance.
+
+The independent category review was conducted by one internal reviewer and does not establish general model accuracy or external user effectiveness. External user testing Session 2 is being conducted separately; its results have not yet been recorded.
 
 ### Latest integration verification
 

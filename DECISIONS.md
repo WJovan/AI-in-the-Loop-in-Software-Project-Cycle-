@@ -763,3 +763,56 @@ The PR disclosure describes the AI-assisted drafting and human corrections. The 
 - `npm test` passed 282/282 with zero failures, cancellations or skips (2.58 s). Parallel Vite instances reported port 24678 in use. A serial rerun with `node --test --test-concurrency=1 src/*.test.js server/*.test.js` passed 282/282 without that warning (12.94 s).
 - `npm run build` passed in 1.85 s. The production preview showed the setup warning, preferences, comparison filters and incomplete export status. Two isolated Chromium contexts synchronized an assignment-rule edit on one host.
 - No new live AI calls, physical-device tests or participant sessions were conducted. James reported a successful Windows test run. The affected Windows wildcard failure and workaround were not independently reproduced.
+
+## CP3 - Code Steward and Peer Review Record
+
+- Date recorded: 2026-12-23
+- Human lead: WJovan
+- AI tool/model: ChatGPT (GPT-6.2)
+
+### Team arrangement
+
+According to the human lead, Jovan and James agreed from the beginning of the project to review each other's pull requests and share code stewardship responsibilities.
+
+Kimi was recorded as the initial code steward and later performed the final documentation steward verification for PR #36.
+
+### Recorded review activity
+
+| Member | CP2 review evidence | CP3 review evidence |
+|---|---|---|
+| Jovan | PR #16, #17 | PR #28, #29, #30, #31, #32, #35, #37 |
+| James | PR #13, #14, #18, #19 | PR #25, #26, #27, #36 |
+| Kimi | Initial code steward record | PR #36 code steward verification |
+
+### Substantive review and revision
+
+James reviewed PR #26 and requested changes to retry classification, cancellation handling, and prompt documentation before approving the revised implementation.
+
+Jovan reviewed PR #28 and requested changes involving physical-device verification, shared AI decisions, and request-size handling before approving the revised implementation.
+
+Jovan also reviewed PR #35 and PR #37, requested documentation and evaluation corrections, and approved the subsequent revisions.
+
+### AI assistance
+
+ChatGPT assisted in auditing the repository documentation, comparing available pull request review records, and drafting this retrospective collaboration record.
+
+The proposed documentation changes clarify team participation, contributor responsibilities, and the completed independent human evaluation.
+
+### Limitations
+
+The review activity is supported by GitHub records. This entry retrospectively documents the reported team arrangement and actual reviews.
+
+Exact historical steward handoff dates were not recorded separately. No additional historical appointments or unperformed reviews are claimed.
+
+### Verification (2026-12-23)
+
+- Automated regression tests: 282/282 passed.
+- Failed, cancelled, skipped, and todo tests: 0.
+- Test duration: 5184.1861 ms.
+- Production build: successful in 3.82 seconds.
+- Git diff check: passed.
+- Human contributor applied the documentation changes locally and inspected the resulting diff.
+- Only README.md, CONTRIBUTORS.md, PROMPT_CARD.md, and DECISIONS.md were modified.
+- No runtime prompts, application source code, or tests were changed.
+- No additional live provider evaluation was performed.
+- Non-author PR review remains pending.

@@ -25,6 +25,8 @@ GitHub: KimiJT
 - Assignment rules validation guidance (PR #31).
 - Comparison filters (PR #32).
 - External testing protocol and independent review worksheet (PR #35).
+- Code steward verification for the final documentation handoff (PR #36).
+- Independent human evaluation of unseen cases U01-U10 (PR #37).
 
 ### 邱建銨 (112550132) - James
 
@@ -48,4 +50,4 @@ Group 09 originally consisted of four members.
 Three active members continued project development and conducted
 the final presentation on December 21, 2026.
 
-Instructor confirmation regarding the three-member submission is pending.
+The fourth member was reported to have withdrawn from the course. The project was completed by the three remaining members.

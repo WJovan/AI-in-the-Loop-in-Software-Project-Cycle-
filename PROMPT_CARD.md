@@ -258,7 +258,8 @@ A plausible but semantically incorrect category may pass all runtime checks. U10
 | Automated regression tests: 142/142 passed; zero failures, skipped or cancelled tests | The automated suite passed, including simulated provider responses, validation, retry classification, timeout handling, and client disconnection tests | Live model accuracy or real provider availability |
 | Production build: successful in 3.16 seconds | Production frontend assets were generated successfully | Deployed API availability or semantic correctness |
 | Known-case rounds: 8/10, 8/10, 10/10 | Observed improvement on ten repeatedly evaluated policy scenarios | Independent generalization to unseen policies |
-| Unseen evaluation: 9/10 | Preliminary performance on ten new scenarios without further prompt modification | General model accuracy or independent human validation |
+| Unseen evaluation: 9/10 | Preliminary performance against predefined categories on ten new scenarios | General model accuracy |
+| Independent category review: 7/10 initial agreement and 8/10 post-disclosure acceptance | Category judgments from one internal human reviewer | Independent validation of full explanations, evidence, recommendations, or general accuracy |
 | Live reliability: 14/15 Generate requests succeeded; three of four disrupted requests recovered automatically | Observed recovery during the recorded Gemini evaluation | A controlled before-and-after comparison or general provider reliability |
 | Automated regression tests after shared-project decisions were added (2026-12-18): 263/263 passed in each of three runs | The suite passed, including shared-project decisions with simulated provider responses: one provider call for simultaneous requests, cancellation when inputs change, the same result or error for both members, and the export checks | Live model behavior or provider availability in shared projects |
 | Shared-project decision route on `npm run dev` and `npm run preview` without an API key (2026-12-18) | Requests were accepted with HTTP 202, and the configuration error was stored for both members | Any provider call; none was made |
@@ -278,7 +279,7 @@ The live reliability measurements were collected before the final timeout harden
 - Structural validation cannot establish semantic correctness, relevance of quoted evidence, or compliance of every recommendation.
 - Assignment rules are user-supplied. The AI has no external course-policy lookup or authority to grant instructor permission.
 - Treating input as data is a prompt instruction, not a guarantee against prompt injection.
-- The evaluations are small, internal, and not independently human-validated. Known-case results are affected by prompt refinement and example overlap; unseen cases are individual generations rather than repeated trials.
+- The evaluations are small and internal. A separate human category review was completed on ten unseen cases, but full semantic correctness has not been independently validated. Known-case results are affected by prompt refinement and example overlap; unseen cases are individual generations rather than repeated trials.
 - Some evaluation records contain reconstructed inputs and response summaries rather than complete raw API transcripts.
 - The recorded live reliability results do not establish user benefit or provider-wide reliability. Logs do not contain unique request identifiers.
 - Restricted network retries reduce duplicate request risk but do not guarantee exactly-once provider execution. HTTP retries may repeat provider processing, and cancellation cannot undo completed provider work.
@@ -292,6 +293,7 @@ The live reliability measurements were collected before the final timeout harden
 
 - [CP3 known-case evaluation](docs/CP3_AI_DECISION_EVALUATION.md)
 - [CP3 unseen evaluation](docs/CP3_UNSEEN_EVALUATION.md)
+- [CP3 independent human evaluation](docs/CP3-3.2.4.md)
 - [CP3 reliability evaluation](docs/CP3_AI_RELIABILITY.md)
 - [Automated test summary](docs/evaluation/cp3/automated-test-summary.txt)
 - [Live reliability logs](docs/evaluation/cp3/live-reliability-results.txt)

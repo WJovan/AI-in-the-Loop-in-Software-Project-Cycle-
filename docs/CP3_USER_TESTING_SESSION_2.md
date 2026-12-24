@@ -1,6 +1,8 @@
 # CP3 external user testing · Session 2
 
-**Status — demonstration and interview completed.** Kimi interviewed two participants about a game development project. Kimi operated the app while both participants watched the sample project workflow through completion.
+**Status — demonstration and interview completed.** On December 23, 2026, Kimi interviewed two friends outside Group 09 about AI use in game development. Kimi operated the app while both participants watched the sample project workflow through completion.
+
+**Application version.** The session notes did not identify the build or commit used for the demonstration. The revision tested during PR #39 review is recorded separately in [DECISIONS.md](../DECISIONS.md).
 
 | Measure | Evidence |
 | --- | --- |

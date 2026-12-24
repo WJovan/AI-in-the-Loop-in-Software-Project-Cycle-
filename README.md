@@ -256,12 +256,14 @@ The server uses the first non-empty API key in this order: **Claude → GPT → 
 ### User evaluation
 
 - [External user testing Session 1](docs/CP3_USER_TESTING.md): two students outside the development team.
-- [Session 2 protocol](docs/CP3_USER_TESTING_SESSION_2.md): planned evaluation procedure.
+- [Session 2 interview findings and protocol](docs/CP3_USER_TESTING_SESSION_2.md): qualitative feedback on game development and the planned usability tasks.
 - [Independent evaluation worksheet](docs/evaluation/A2-Evaluation.html): prepared worksheet for initial classification and separate category review.
 
 - [Independent human evaluation](docs/CP3-3.2.4.md): completed on December 23, 2026, with 70% initial human-model agreement and 80% post-disclosure acceptance.
 
-The independent category review was conducted in chat by one internal reviewer who knew the earlier aggregate score. Case-level answers and reference labels were withheld during initial classification. The review does not establish general model accuracy or external user effectiveness. The Session 2 protocol is available. Participant results have not yet been recorded.
+The independent category review was conducted in chat by one internal reviewer who knew the earlier aggregate score. Case-level answers and reference labels were withheld during initial classification. The review does not establish general model accuracy or external user effectiveness.
+
+In Session 2, two participants watched Kimi complete the sample project workflow and provided feedback. Independent use was untested, and no clarity ratings were recorded.
 
 ### Latest integration verification
 

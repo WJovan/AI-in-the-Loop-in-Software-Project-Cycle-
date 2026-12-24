@@ -830,3 +830,33 @@ Two README clarifications were requested: distinguish the prepared evaluation wo
 ChatGPT assisted in preparing the documentation revisions. The original evaluation scores and application implementation were preserved.
 
 Final approval remains pending.
+
+## CP3 — Session 2 demonstration and interview (PR #39)
+
+- Recorded on 2026-12-24 for the 2026-12-23 session
+- Interviewer and human lead — Kimi (KimiJT)
+- AI assistance — OpenAI Codex (GPT-6)
+- [PR #39 and review discussion](https://github.com/WJovan/AI-in-the-Loop-in-Software-Project-Cycle-/pull/39)
+
+### Request and output
+
+Kimi asked Codex to turn anonymized game development interview notes into findings and observable follow-up tasks. Codex drafted the [Session 2 record](docs/CP3_USER_TESTING_SESSION_2.md) and updated the README to distinguish the completed interview from the original hands-on protocol.
+
+### Human review and decision
+
+Kimi confirmed that two friends outside Group 09 watched him complete the sample workflow. Jovan reviewed the distinction between observation and independent use and requested the session metadata, this decision record and verification results. Kimi supplied the date and authorized the documentation revision.
+
+We retained five themes as reported views. The notes identified possible uses for final documentation and coding, placed greater value on interpreting rules than comparing preferences, distinguished visible assets such as sprites and 3D models from broader design work, and suggested AI could help with team updates and progress tracking. The proposed follow-up tasks remain untested.
+
+### Gaps and limitations
+
+The original write-up omitted the session date and external status. The exact demo build remains unknown. Neither observer operated the app, so we excluded the demonstration from unaided pair completion measures. No individual clarity scores or task timings were recorded. The combined notes cannot establish how many participants endorsed each theme. Familiarity with the interviewer may have influenced responses.
+
+### Verification on 2026-12-24
+
+Codex checked the application and test files from PR #39 revision `79cee74` with these documentation edits in an isolated Linux folder using Node.js 24.24.0 and npm 11.21.3. The offline npm cache was incomplete, so Codex reused installed dependencies after checking versions against the lockfile. The first test run failed one check because the local folder lacked the repository's `.env.example`. Codex restored that file from the same revision and verified its Git blob hash. No application files or tests were changed in the PR.
+
+- `npm test` passed 282/282 in 2.94 seconds with no skipped, cancelled or pending tests. Three parallel Vite servers reported that port 24678 was in use.
+- `node --test --test-concurrency=1 src/*.test.js server/*.test.js` passed 282/282 in 13.51 seconds without the port conflicts.
+- `npm run build` succeeded in 1.91 seconds. `git diff --check` passed.
+- These checks used mocked provider responses. They do not verify live AI output or establish independent usability.

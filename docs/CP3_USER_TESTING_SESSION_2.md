@@ -1,14 +1,45 @@
 # CP3 external user testing · Session 2
 
-**Status — planned.** This protocol contains no participant results. The aim is to learn whether a new pair can reach, question and retrieve a policy without coaching.
+**Status — demonstration and interview completed.** Kimi interviewed two participants about a game development project. Kimi operated the app while both participants watched the sample project workflow through completion.
 
-## Preparation
+| Measure | Evidence |
+| --- | --- |
+| Workflow completion | 1 of 1 interviewer-led demonstrations completed |
+| Understanding | Kimi reported that both participants understood the general workflow. No individual comprehension check was recorded. |
+| Independent use | Neither participant operated the app. Independent task completion was untested. |
+| Clarity ratings | 0 of 2 recorded |
+
+## Session 2 interview findings
+
+The combined notes do not attribute comments to individuals. A theme may reflect one or both participants. Each row summarizes a theme from the notes. The last column describes what to observe in a follow-up test.
+
+| Theme | Reported experience or preference | Observable follow-up |
+| --- | --- | --- |
+| S2-1 · Final documentation | The tool was considered useful for preparing final documentation. | Ask the team to prepare a short AI-use disclosure. Record which parts of the policy they reuse and whether they need help finding them. |
+| S2-2 · Coding | AI assistance was seen as potentially useful for coding. The notes do not specify which coding tasks. | Offer separate examples of explaining an error and generating a fix. Record which uses the team wants and which it believes the rules permit. |
+| S2-3 · Policy decisions | Interpreting the main rule and getting a final decision mattered more than comparing personal opinions. The opinion step had little perceived value. | Give the pair conflicting preferences. Record whether they cite a rule, a preference or only the final decision when explaining their choice. |
+| S2-4 · Visual design | The term “design” felt too broad. The notes describe almost always avoiding AI for visible assets such as 3D models and sprites. | Ask the team to classify concept brainstorming, 3D modeling and sprite drawing separately. Record any differences and requests for more precise activity names. |
+| S2-5 · Team coordination | AI was seen as useful for updating teammates and tracking project progress. | Ask one teammate to brief another on a decision. Record which details they can retrieve and what they have to reconstruct elsewhere. |
+
+### Interpretation and limits
+
+The clearest improvement to test is whether showing the decision alongside its supporting rule helps users explain the outcome. Separate examples for visual assets could also help users describe their preferences. A preference to avoid AI does not establish an assignment prohibition. Interest in progress tracking does not demonstrate that the app supports it.
+
+The feedback relates to Session 1 themes F1 (rules) and F3 (wording). The notes do not establish whether users found the rules, exported a policy (F2), found the text large enough (F4) or tried to change a decision through a challenge (F5). The notes contain no task timings or individual task results. The informal frequency estimate for visual work has no measured denominator. These notes do not contribute to the three-pair success metrics.
+
+## Original Session 2 protocol
+
+The planned hands-on tasks below remain available for follow-up. The interview used a demonstration instead.
+
+The aim is to learn whether a new pair can reach, question and retrieve a policy without coaching.
+
+### Preparation
 
 1. Download [A2-Evaluation.html](evaluation/A2-Evaluation.html), open it locally in a browser and select **External session 2**. Use a fresh browser profile. Notes are stored locally and the worksheet does not submit them.
 2. Recruit two students outside Group 09 for 20–25 minutes. Confirm voluntary participation, use aliases A and B and obtain separate permission before recording. Avoid real coursework, personal information and keys.
 3. Check the provider and shared project connection on two devices. Record the exact build SHA, browser, devices, date and provider. Use a build integrating the features under test. The original #34 branch alone lacks #31 and #32. Mark unavailable tasks untested.
 
-## Run the session
+### Run the session
 
 Start timing at setup. Ask the pair to think aloud. Give goals without naming buttons. Record hesitation and the exact help given.
 
@@ -20,7 +51,7 @@ Start timing at setup. Ask the pair to think aloud. Give goals without naming bu
 
 Ask them to obtain decisions for every activity and point to the rule supporting one decision. Ask “Your teammate thinks AI can generate a fix if a student reviews it. How would you handle that?” Observe what they do before prompting a challenge. Record any prompted attempt separately. Review requests can consume provider credits. Finally, ask them to export the policy and find it again.
 
-## Record and interpret
+### Record and interpret
 
 - Record each task as unaided, with help, incomplete, technical failure or untested. Separate provider failures from usability issues. Note whether the pair resolved or documented the disagreement.
 - Ask each participant separately to rate clarity from setup through retrieval on a scale of 1 (very unclear) to 5 (very clear). Ask what confused them, how they would handle an AI answer conflicting with rules and what they would change.
